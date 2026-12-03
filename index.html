@@ -35,7 +35,7 @@
         }
         .screen.active { display: flex; }
         .glass-card {
-            background: rgba(16, 20, 40, 0.88);
+            background: rgba(16, 20, 40, 0.9);
             backdrop-filter: blur(12px);
             border: 1px solid rgba(0, 245, 212, 0.35);
             border-radius: 20px;
@@ -132,7 +132,6 @@
             font-size: 12px;
             cursor: pointer;
         }
-        /* شاشة اللعب الكاملة */
         #game-screen {
             position: fixed;
             inset: 0;
@@ -201,16 +200,16 @@
     <div id="auth-screen" class="screen active">
         <div class="glass-card">
             <h1>صائد الماس أونلاين 💎</h1>
-            <p style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">سجل دخولك لحفظ رصيد الماس، الشخصيات، ومستواك!</p>
-            <input type="text" id="auth-username" class="input-field" placeholder="اسم المستخدم (Username)">
-            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (6 أحرف على الأقل)">
-            <p id="auth-error" style="color:#ff4d6d; font-size:12px; margin:4px 0;"></p>
+            <p style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">اكتب اسم مستخدم بالإنجليزية (مثل: ahmed) وكلمة مرور</p>
+            <input type="text" id="auth-username" class="input-field" placeholder="اسم المستخدم (إنجليزي بدون مسافات)">
+            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (6 أحرف أو أرقام)">
+            <p id="auth-error" style="color:#ff4d6d; font-size:12px; margin:6px 0; font-weight:bold;"></p>
             <button class="btn" onclick="handleLogin()">تسجيل الدخول ▶️</button>
             <button class="btn btn-dark" onclick="handleRegister()">إنشاء حساب جديد ✨</button>
         </div>
     </div>
 
-    <!-- 2. القائمة الرئيسية (قسم Trip + قسم الأونلاين + المتجر) -->
+    <!-- 2. القائمة الرئيسية -->
     <div id="menu-screen" class="screen">
         <div class="glass-card">
             <div class="top-user-bar">
@@ -288,12 +287,9 @@
             </div>
         </div>
 
-        <!-- زر إطلاق مسدس التجميد (يظهر فقط للشخصية الرابعة) -->
         <button id="freeze-btn" onclick="fireFreezeGun()">🔫 تجميد/تفتيت (<span id="ammo-count">3</span>)</button>
-
         <canvas id="gameCanvas"></canvas>
 
-        <!-- نافذة نهاية الجيم -->
         <div id="game-end-overlay" style="display:none; position:absolute; inset:0; background:rgba(6,7,17,0.92); backdrop-filter:blur(8px); z-index:40; flex-direction:column; align-items:center; justify-content:center; padding:20px; text-align:center;">
             <h2 id="end-title" style="font-size:28px;">انتهت الجولة</h2>
             <p id="end-msg" style="color:#cbd5e1; margin-bottom:16px;"></p>
@@ -302,16 +298,15 @@
         </div>
     </div>
 
-    <!-- ربط مكتبات Firebase -->
     <script type="module">
         import { initializeApp } from "https://gstatic.com";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
-        import { getDatabase, ref, set, get, update, onValue, push, remove, onDisconnect } from "https://gstatic.com";
+        import { getDatabase, ref, set, get, update, onValue, remove, onDisconnect } from "https://gstatic.com";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDEXQH-TAxcy4TO8cmsp7-LTgLvV5GaQbs",
-            authDomain: "diamond-hunter-956e1.firebaseapp.com",
-            databaseURL: "https://diamond-hunter-956e1-default-rtdb.firebaseio.com",
+            authDomain: "://firebaseapp.com",
+            databaseURL: "https://firebaseio.com",
             projectId: "diamond-hunter-956e1",
             storageBucket: "diamond-hunter-956e1.firebasestorage.app",
             messagingSenderId: "196177173983",
@@ -322,15 +317,21 @@
         const auth = getAuth(app);
         const db = getDatabase(app);
 
-        // جعل دوال Firebase متاحة لباقي سكربت اللعبة
-        window.fb = { auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, ref, set, get, update, onValue, push, remove, onDisconnect };
-        window.initFirebaseAuth();
+        window.fb = { auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, ref, set, get, update, onValue, remove, onDisconnect };
+        
+        onAuthStateChanged(auth, async (user) => {
+            if (user && window.onUserLoggedIn) {
+                window.onUserLoggedIn(user);
+            } else if (!user && window.openScreen) {
+                window.openScreen('auth-screen');
+            }
+        });
     </script>
     <script>
         let currentUser = null;
         let userData = {
             username: "لاعب",
-            gems: 0,
+            gems: 50,
             tripLevel: 1,
             pvpWins: 0,
             pvpScore: 0,
@@ -338,7 +339,6 @@
             selectedChar: "basic"
         };
 
-        // تعريف الشخصيات الـ 4 وقدراتها الخاصة
         const CHARACTERS = [
             { id: "basic", name: "المنقّب المبتدئ", emoji: "👷", price: 0, helmet: 1, freezeAmmo: 0, desc: "خوذة عادية: تتحمل صخرة واحدة فقط." },
             { id: "silver", name: "المنقّب المدرّع", emoji: "🪖", price: 150, helmet: 2, freezeAmmo: 0, desc: "خوذة فضية: تتحمل سقوط صخرتين!" },
@@ -346,61 +346,62 @@
             { id: "freezer", name: "صائد الجليد", emoji: "🥶", price: 800, helmet: 2, freezeAmmo: 3, desc: "مسدس تجميد (3 طلقات): يجمد الخصم 3 ثوانٍ أو يفتت الصخور!" }
         ];
 
-        function openScreen(screenId) {
+        window.openScreen = function(screenId) {
             document.querySelectorAll('.screen, #game-screen').forEach(el => el.classList.remove('active'));
             document.getElementById(screenId).classList.add('active');
             if (screenId === 'menu-screen') updateMenuUI();
             if (screenId === 'shop-screen') renderShop();
-        }
+        };
 
-        window.initFirebaseAuth = function() {
-            const { auth, db, onAuthStateChanged, ref, get, set } = window.fb;
-            onAuthStateChanged(auth, async (user) => {
-                if (user) {
-                    currentUser = user;
-                    const snap = await get(ref(db, 'users/' + user.uid));
-                    if (snap.exists()) {
-                        userData = Object.assign(userData, snap.val());
-                    } else {
-                        await set(ref(db, 'users/' + user.uid), userData);
-                    }
-                    openScreen('menu-screen');
-                } else {
-                    currentUser = null;
-                    openScreen('auth-screen');
-                }
-            });
+        window.onUserLoggedIn = async function(user) {
+            currentUser = user;
+            const { db, ref, get, set } = window.fb;
+            const snap = await get(ref(db, 'users/' + user.uid));
+            if (snap.exists()) {
+                userData = Object.assign(userData, snap.val());
+            } else {
+                await set(ref(db, 'users/' + user.uid), userData);
+            }
+            openScreen('menu-screen');
         };
 
         async function handleRegister() {
-            const uname = document.getElementById('auth-username').value.trim().toLowerCase();
+            const uname = document.getElementById('auth-username').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
             if (uname.length < 3 || pass.length < 6) {
-                errEl.innerText = "اسم المستخدم 3 أحرف على الأقل وكلمة المرور 6 أحرف.";
+                errEl.innerText = "اكتب اسم مستخدم إنجليزي (3 أحرف على الأقل) وكلمة مرور 6 أحرف.";
                 return;
             }
+            errEl.innerText = "جاري إنشاء الحساب...";
             try {
                 const { auth, db, createUserWithEmailAndPassword, ref, set } = window.fb;
                 const cred = await createUserWithEmailAndPassword(auth, uname + "@diamondgame.com", pass);
                 userData = { username: uname, gems: 50, tripLevel: 1, pvpWins: 0, pvpScore: 0, unlockedChars: ["basic"], selectedChar: "basic" };
                 await set(ref(db, 'users/' + cred.user.uid), userData);
                 errEl.innerText = "";
+                openScreen('menu-screen');
             } catch (e) {
-                errEl.innerText = "اسم المستخدم مسجل بالفعل أو غير صالح!";
+                if (e.code === 'auth/email-already-in-use') errEl.innerText = "اسم المستخدم محجوز بالفعل، جرب اسماً آخر أو اضغط تسجيل الدخول.";
+                else errEl.innerText = "خطأ: " + e.code;
             }
         }
 
         async function handleLogin() {
-            const uname = document.getElementById('auth-username').value.trim().toLowerCase();
+            const uname = document.getElementById('auth-username').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
+            if (!uname || !pass) {
+                errEl.innerText = "أدخل اسم المستخدم وكلمة المرور.";
+                return;
+            }
+            errEl.innerText = "جاري الدخول...";
             try {
                 const { auth, signInWithEmailAndPassword } = window.fb;
                 await signInWithEmailAndPassword(auth, uname + "@diamondgame.com", pass);
                 errEl.innerText = "";
             } catch (e) {
-                errEl.innerText = "اسم المستخدم أو كلمة المرور غير صحيحة!";
+                errEl.innerText = "بيانات الدخول غير صحيحة! تأكد من الاسم وكلمة المرور.";
             }
         }
 
@@ -490,7 +491,7 @@
                 `).join('');
             }
         }
-        let gameMode = 'trip'; // 'trip' أو 'pvp'
+        let gameMode = 'trip';
         let roomId = null;
         let isHost = false;
         let isVsAI = false;
@@ -514,7 +515,6 @@
             const snap = await get(waitingRef);
 
             if (snap.exists() && snap.val().uid !== currentUser.uid) {
-                // وجدنا لاعباً ينتظر! ندخل معه فوراً كضيف (Guest)
                 const hostData = snap.val();
                 await remove(waitingRef);
                 roomId = hostData.roomId;
@@ -524,7 +524,6 @@
                 await set(ref(db, `rooms/${roomId}/guest`), { uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 });
                 joinPvPRoom(hostData.seed);
             } else {
-                // ننتظر لاعباً آخر لمدة 5 ثوانٍ
                 roomId = "room_" + Date.now();
                 isHost = true;
                 const seed = Math.floor(Math.random() * 99999);
@@ -554,7 +553,6 @@
                         clearInterval(matchmakingTimeout);
                         if (roomUnsubscribe) roomUnsubscribe();
                         await remove(waitingRef);
-                        // لم يتوفر لاعب -> نبدأ ضد ذكاء اصطناعي قوي بنفس مستوى اللاعب!
                         isVsAI = true;
                         rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
                         joinPvPRoom(seed);
@@ -572,7 +570,6 @@
 
         function joinPvPRoom(seed) {
             gameMode = 'pvp';
-            // مستوى صعوبة الخريطة يتناسب مع مستوى اللاعب
             let pvpLvl = Math.min(9, Math.floor(userData.tripLevel / 2));
             initGameSession(pvpLvl, seed);
 
@@ -818,9 +815,7 @@
                 }
             }
             for (let e of enemies) {
-                if (Math.hypot(e.x - player.x, e.y - player.y) <= 5) {
-                    e.frozenUntil = Date.now() + 3000;
-                }
+                if (Math.hypot(e.x - player.x, e.y - player.y) <= 5) e.frozenUntil = Date.now() + 3000;
             }
             if (gameMode === 'pvp') {
                 rival.frozenUntil = Date.now() + 3000;
@@ -854,14 +849,13 @@
                         rival.gems++;
                         document.getElementById('hud-rival-gems').innerText = rival.gems;
                         if (rival.gems >= Math.ceil(totalGems / 2)) finishPvPMatch();
-                    } else if (cell === 1) {
-                        map[ny][nx] = 0;
-                    }
+                    } else if (cell === 1) map[ny][nx] = 0;
                     rival.x = nx; rival.y = ny;
                     break;
                 }
             }
         }
+
         function updateCamera() {
             let px = player.x * TILE_SIZE + TILE_SIZE / 2;
             let py = player.y * TILE_SIZE + TILE_SIZE / 2;
@@ -881,7 +875,6 @@
                 particles.push({ x: x * TILE_SIZE + 22, y: y * TILE_SIZE + 22, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*6, life: 1, color });
             }
         }
-
         function handlePlayerHit(reason, instantKill = false) {
             if (!instantKill && helmetHP > 1) {
                 helmetHP--;
