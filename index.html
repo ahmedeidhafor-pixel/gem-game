@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>صائد الماس: الخريطة العملاقة</title>
+    <title>صائد الماس: العالم الضخم</title>
     <style>
         @import url('https://googleapis.com');
         * {
@@ -153,20 +153,27 @@
         #btn-right { grid-column: 3; grid-row: 2; }
         #toolbar {
             display: flex;
+            flex-wrap: wrap;
             width: 100%;
             max-width: 600px;
-            gap: 8px;
+            gap: 6px;
         }
         .small-btn {
             flex: 1;
-            padding: 9px;
+            min-width: 110px;
+            padding: 9px 6px;
             background: rgba(255, 255, 255, 0.08);
             color: #fff;
             border: 1px solid rgba(255, 255, 255, 0.2);
             border-radius: 10px;
-            font-size: 13px;
+            font-size: 12px;
             font-weight: bold;
             cursor: pointer;
+        }
+        .dev-skip-btn {
+            background: linear-gradient(45deg, #f72585, #b5179e);
+            border: 1px solid #ff70a6;
+            color: #fff;
         }
         #leaderboard-modal {
             display: none;
@@ -207,17 +214,17 @@
         <div class="stat-box">🗺️ جيم <span id="level">1</span></div>
         <div class="stat-box">💎 <span id="gems">0</span>/<span id="total-gems">0</span></div>
         <div class="stat-box">❤️ <span id="lives">3</span></div>
-        <div class="stat-box">⏱️ <span id="timer">120</span>ث</div>
+        <div class="stat-box">⏱️ <span id="timer">200</span>ث</div>
         <div class="stat-box">🏆 <span id="score">0</span></div>
     </div>
 
-    <div id="challenge-bar">🎯 الجيم 1: اجمع الماسات وابحث عن بوابة الخروج في الخريطة العملاقة!</div>
+    <div id="challenge-bar">🎯 الجيم 1: استكشف الخريطة الضخمة واجمع الماسات!</div>
 
     <div id="canvas-container">
         <canvas id="gameCanvas" width="600" height="440"></canvas>
         <div id="overlay">
-            <h2 id="overlay-title">صائد الماس: العالم المفتوح 💎</h2>
-            <p id="overlay-msg">خريطة عملاقة مليئة بالمياه السامة 💧 والوحوش 👾 والألغام 💣!<br>كل جيم أصعب من اللي قبله!</p>
+            <h2 id="overlay-title">صائد الماس: العالم الضخم 💎</h2>
+            <p id="overlay-msg">خريطة شاسعة مليئة بالماسات والصخور والمياه السامة 💧 والوحوش 👾!</p>
             <input type="text" id="player-name-input" placeholder="اكتب اسمك للوحة الأبطال..." maxlength="15">
             <button class="btn" id="start-btn" onclick="startGame()">ابدأ المغامرة ▶️</button>
         </div>
@@ -231,8 +238,9 @@
     </div>
 
     <div id="toolbar">
-        <button class="small-btn" onclick="openLeaderboard()">🏆 لوحة الأبطال</button>
-        <button class="small-btn" onclick="restartLevel()">🔄 إعادة الجيم</button>
+        <button class="small-btn dev-skip-btn" onclick="skipToNextLevel()">⏭️ تخطي للمرحلة التالية (معاينة)</button>
+        <button class="small-btn" onclick="openLeaderboard()">🏆 الأبطال</button>
+        <button class="small-btn" onclick="restartLevel()">🔄 إعادة</button>
         <button class="small-btn" id="sound-btn" onclick="toggleSound()">🔊 الصوت</button>
     </div>
 
@@ -248,24 +256,22 @@
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const TILE_SIZE = 40;
-        const VIEW_COLS = 15; // عدد الأعمدة الظاهرة في الشاشة
-        const VIEW_ROWS = 11; // عدد الصفوف الظاهرة في الشاشة
+        const VIEW_COLS = 15;
+        const VIEW_ROWS = 11;
 
-        // أبعاد الخريطة العملاقة (تزداد كل جيم!)
-        let MAP_COLS = 30;
-        let MAP_ROWS = 22;
+        // أبعاد الخريطة الضخمة جداً (تبدأ 50×36 وتزداد كل جيم!)
+        let MAP_COLS = 50;
+        let MAP_ROWS = 36;
         let camX = 0;
         let camY = 0;
 
-        // رموز الخريطة:
-        // 0:فراغ، 1:تراب، 2:جدار صلب، 3:صخرة، 4:ماسة، 5:لاعب، 6:باب، 7:وحش دورية، 8:لغم، 9:تراب صلب، 10:مياه سامة/حمضية قاتلة، 11:وحش مطارد ذكي
         let soundEnabled = true;
         let audioCtx = null;
         let playerName = "بطل مجهول";
         let currentLevel = 0;
         let map = [];
         let player = { x: 1, y: 1 };
-        let exitPos = { x: 28, y: 20 };
+        let exitPos = { x: 48, y: 34 };
         let exitOpen = false;
         let enemies = [];
         let particles = [];
@@ -273,7 +279,7 @@
         let totalGems = 0;
         let score = 0;
         let lives = 3;
-        let timeLeft = 120;
+        let timeLeft = 200;
         let isPaused = true;
         let isDarkLevel = false;
         let fallingObjects = new Set();
@@ -343,9 +349,9 @@
             document.getElementById('sound-btn').innerText = soundEnabled ? '🔊 الصوت' : '🔇 صامت';
         }
         function generateLevelMap(lvl) {
-            // الخريطة تكبر مع كل جيم!
-            MAP_COLS = 30 + (lvl * 3);
-            MAP_ROWS = 22 + (lvl * 2);
+            // الخريطة ضخمة جداً: تبدأ 50×36 وتزداد 5 أعمدة و4 صفوف مع كل مرحلة!
+            MAP_COLS = 50 + (lvl * 5);
+            MAP_ROWS = 36 + (lvl * 4);
 
             let grid = [];
             for (let r = 0; r < MAP_ROWS; r++) {
@@ -362,41 +368,55 @@
             exitPos = { x: MAP_COLS - 2, y: MAP_ROWS - 2 };
             grid[exitPos.y][exitPos.x] = 6;
 
-            let areaFactor = (MAP_COLS * MAP_ROWS) / 165;
+            let totalArea = (MAP_COLS - 2) * (MAP_ROWS - 2);
 
-            // 1. جدران داخلية متشعبة
-            let wallCount = Math.floor((8 + lvl * 3) * areaFactor);
+            // 1. جدران داخلية بنسبة 8% من مساحة الخريطة لتكوين ممرات طبيعية
+            let wallCount = Math.floor(totalArea * (0.07 + lvl * 0.005));
             for (let i = 0; i < wallCount; i++) {
                 let r = 2 + Math.floor(Math.random() * (MAP_ROWS - 4));
                 let c = 2 + Math.floor(Math.random() * (MAP_COLS - 4));
                 if (grid[r][c] === 1) grid[r][c] = 2;
             }
 
-            // 2. برك المياه السامة القاتلة (تبدأ من الجيم 1 وتزداد خطورة وتتسرب!)
-            let waterPools = 3 + (lvl * 2);
-            for (let w = 0; w < waterPools; w++) {
-                let wr = 3 + Math.floor(Math.random() * (MAP_ROWS - 6));
-                let wc = 3 + Math.floor(Math.random() * (MAP_COLS - 6));
-                for (let dr = 0; dr <= 1; dr++) {
-                    for (let dc = 0; dc <= 2; dc++) {
-                        if (grid[wr + dr] && grid[wr + dr][wc + dc] === 1) {
-                            grid[wr + dr][wc + dc] = 10; // مياه قاتلة
-                        }
-                    }
-                }
-            }
-
-            // 3. صخور كثيفة
-            let rockCount = Math.floor((14 + lvl * 4) * areaFactor);
+            // 2. حجارة وصخور كثيفة بنسبة 16% من مساحة الخريطة (مئات الصخور المتناثرة)
+            let rockCount = Math.floor(totalArea * (0.15 + lvl * 0.008));
             for (let i = 0; i < rockCount; i++) {
                 let r = 1 + Math.floor(Math.random() * (MAP_ROWS - 3));
                 let c = 2 + Math.floor(Math.random() * (MAP_COLS - 3));
                 if (grid[r][c] === 1) grid[r][c] = 3;
             }
 
-            // 4. تراب صخري صلب (من الجيم 2)
+            // 3. الماسات بكثافة عالية تتناسب مع حجم الخريطة (تبدأ من ~45 ماسة وتصل لأكثر من 120 ماسة!)
+            let gemTarget = Math.floor(totalArea * 0.028) + (lvl * 6);
+            let placedGems = 0;
+            let attempt = 0;
+            while (placedGems < gemTarget && attempt < totalArea * 3) {
+                attempt++;
+                let r = 1 + Math.floor(Math.random() * (MAP_ROWS - 2));
+                let c = 1 + Math.floor(Math.random() * (MAP_COLS - 2));
+                if (grid[r][c] === 1) {
+                    grid[r][c] = 4;
+                    placedGems++;
+                }
+            }
+
+            // 4. برك المياه السامة القاتلة (تزداد عدداً وحجماً كل جيم)
+            let waterPools = 6 + (lvl * 3);
+            for (let w = 0; w < waterPools; w++) {
+                let wr = 3 + Math.floor(Math.random() * (MAP_ROWS - 7));
+                let wc = 3 + Math.floor(Math.random() * (MAP_COLS - 7));
+                for (let dr = 0; dr <= 2; dr++) {
+                    for (let dc = 0; dc <= 3; dc++) {
+                        if (grid[wr + dr] && grid[wr + dr][wc + dc] === 1) {
+                            grid[wr + dr][wc + dc] = 10;
+                        }
+                    }
+                }
+            }
+
+            // 5. تراب صخري صلب (من الجيم 2)
             if (lvl >= 1) {
-                let hardDirt = Math.floor((10 + lvl * 4) * areaFactor);
+                let hardDirt = Math.floor(totalArea * (0.06 + lvl * 0.01));
                 for (let i = 0; i < hardDirt; i++) {
                     let r = 1 + Math.floor(Math.random() * (MAP_ROWS - 2));
                     let c = 1 + Math.floor(Math.random() * (MAP_COLS - 2));
@@ -404,8 +424,8 @@
                 }
             }
 
-            // 5. ألغام أرضية متفجرة (تزداد كل جيم)
-            let bombCount = 4 + (lvl * 3);
+            // 6. ألغام أرضية متفجرة (تزداد كل جيم)
+            let bombCount = 10 + (lvl * 5);
             for (let i = 0; i < bombCount; i++) {
                 let r = 2 + Math.floor(Math.random() * (MAP_ROWS - 3));
                 let c = 2 + Math.floor(Math.random() * (MAP_COLS - 3));
@@ -417,28 +437,14 @@
             grid[exitPos.y - 1][exitPos.x] = 1;
             grid[exitPos.y][exitPos.x - 1] = 1;
 
-            // 6. الماسات المطلوبة (تزداد كل جيم)
-            let gemTarget = 12 + (lvl * 4);
-            let placedGems = 0;
-            let attempt = 0;
-            while (placedGems < gemTarget && attempt < 1000) {
-                attempt++;
-                let r = 1 + Math.floor(Math.random() * (MAP_ROWS - 2));
-                let c = 1 + Math.floor(Math.random() * (MAP_COLS - 2));
-                if (grid[r][c] === 1) {
-                    grid[r][c] = 4;
-                    placedGems++;
-                }
-            }
-
-            // 7. وحوش الكهف (وحوش دورية + وحوش مطاردة ذكية تزداد كل جيم)
+            // 7. وحوش الكهف المتنوعة (تنتشر في أرجاء الخريطة الضخمة)
             enemies = [];
-            let enemyCount = 3 + (lvl * 2);
+            let enemyCount = 8 + (lvl * 4);
             for (let e = 0; e < enemyCount; e++) {
-                let er = 3 + Math.floor(Math.random() * (MAP_ROWS - 5));
-                let ec = 4 + Math.floor(Math.random() * (MAP_COLS - 6));
-                if (grid[er][ec] !== 2 && grid[er][ec] !== 6) {
-                    let isHunter = (lvl >= 1 && e % 2 === 1); // وحش مطارد
+                let er = 4 + Math.floor(Math.random() * (MAP_ROWS - 6));
+                let ec = 5 + Math.floor(Math.random() * (MAP_COLS - 7));
+                if (grid[er][ec] !== 2 && grid[er][ec] !== 6 && grid[er][ec] !== 10) {
+                    let isHunter = (lvl >= 1 && e % 2 === 1);
                     grid[er][ec] = isHunter ? 11 : 7;
                     if (grid[er][ec + 1] !== 2) grid[er][ec + 1] = 0;
                     if (grid[er][ec - 1] !== 2) grid[er][ec - 1] = 0;
@@ -450,19 +456,22 @@
         function loadLevel(lvl) {
             clearIntervals();
             currentLevel = lvl;
-            isDarkLevel = (lvl >= 3 && lvl % 2 === 1); // الظلام يظهر في المراحل الفردية من 4 فصاعداً
+            isDarkLevel = (lvl >= 3 && lvl % 2 === 1);
             
-            let difficultyMsg = `🔥 جيم ${lvl + 1}: خريطة (${30 + lvl * 3}×${22 + lvl * 2}) | احذر المياه السامة 💧 والوحوش المطاردِة 👹!`;
-            if (isDarkLevel) difficultyMsg += " (تحدي الظلام 🔦)";
-            document.getElementById('challenge-bar').innerText = difficultyMsg;
+            let difficultyMsg = `🔥 جيم ${lvl + 1} | خريطة ضخمة (${MAP_COLS}×${MAP_ROWS}) | احذر المياه 💧 والوحوش 👹`;
+            if (isDarkLevel) difficultyMsg += " + تحدي الظلام 🔦";
             
             map = generateLevelMap(lvl);
+            // تحديث الأبعاد في شريط التحدي بعد التوليد
+            difficultyMsg = `🔥 جيم ${lvl + 1} | خريطة ضخمة (${MAP_COLS}×${MAP_ROWS}) | احذر المياه 💧 والوحوش 👹` + (isDarkLevel ? " + الظلام 🔦" : "");
+            document.getElementById('challenge-bar').innerText = difficultyMsg;
+
             player = { x: 1, y: 1 };
             gemsCollected = 0;
             exitOpen = false;
             fallingObjects.clear();
             particles = [];
-            timeLeft = 130 + (lvl * 10);
+            timeLeft = 220 + (lvl * 20);
 
             totalGems = 0;
             for (let r = 0; r < MAP_ROWS; r++) {
@@ -477,9 +486,8 @@
             document.getElementById('overlay').style.display = 'none';
             document.getElementById('player-name-input').style.display = 'none';
 
-            // سرعة اللعبة تزداد كل جيم!
-            let enemySpeed = Math.max(220, 420 - (lvl * 25));
-            let waterSpreadSpeed = Math.max(1200, 3000 - (lvl * 250));
+            let enemySpeed = Math.max(200, 420 - (lvl * 25));
+            let waterSpreadSpeed = Math.max(1100, 2800 - (lvl * 220));
 
             physicsInterval = setInterval(updatePhysics, 200);
             enemyInterval = setInterval(updateEnemies, enemySpeed);
@@ -488,14 +496,21 @@
                 if (!isPaused) {
                     timeLeft--;
                     updateUI();
-                    if (timeLeft <= 0) handleDeath("انتهى الوقت في الخريطة العملاقة! ⏱️");
+                    if (timeLeft <= 0) handleDeath("انتهى الوقت في الخريطة الضخمة! ⏱️");
                 }
             }, 1000);
             renderLoop();
         }
 
+        // الزر المؤقت للتنقل السريع ومعاينة المراحل
+        function skipToNextLevel() {
+            const inputName = document.getElementById('player-name-input').value.trim();
+            if (inputName) playerName = inputName;
+            if (lives <= 0) lives = 3;
+            loadLevel(currentLevel + 1);
+        }
+
         function updateCamera() {
-            // الكاميرا تتبع اللاعب بسلاسة وتبقى داخل حدود الخريطة
             let targetCamX = player.x - Math.floor(VIEW_COLS / 2);
             let targetCamY = player.y - Math.floor(VIEW_ROWS / 2);
             camX = Math.max(0, Math.min(MAP_COLS - VIEW_COLS, targetCamX));
@@ -558,14 +573,12 @@
             }
         }
 
-        // المياه السامة تتمدد وتتدفق في الأنفاق الفارغة!
         function spreadWater() {
             if (isPaused) return;
             let newWater = [];
             for (let r = 1; r < MAP_ROWS - 1; r++) {
                 for (let c = 1; c < MAP_COLS - 1; c++) {
                     if (map[r][c] === 10) {
-                        // المياه تتدفق للأسفل أولاً أو لليمين واليسار في الفراغ
                         if (map[r + 1][c] === 0) newWater.push({ r: r + 1, c: c });
                         else if (Math.random() < 0.35) {
                             let dir = Math.random() < 0.5 ? -1 : 1;
@@ -668,7 +681,6 @@
                             map[r + 1][c] = item;
                             nextFalling.add(`${r + 1},${c}`);
                         } else if (below === 10 && item === 3) {
-                            // الصخرة تغرق في الماء وتجففه!
                             map[r][c] = 0;
                             map[r + 1][c] = 0;
                             spawnParticles(c, r + 1, '#38bdf8', 12);
@@ -711,14 +723,12 @@
                 let e = enemies[i];
                 let eType = e.hunter ? 11 : 7;
 
-                // إذا لمس الوحش الماء السام يموت ويتحول لماسة!
                 if (map[e.y][e.x] === 10) {
                     enemies.splice(i, 1);
                     continue;
                 }
 
                 if (e.hunter) {
-                    // وحش مطارد يتحرك في الاتجاهات الأربعة نحو اللاعب في الأنفاق المفتوحة
                     let dirs = [{dx:1,dy:0}, {dx:-1,dy:0}, {dx:0,dy:1}, {dx:0,dy:-1}];
                     dirs.sort((a, b) => {
                         let distA = Math.hypot((e.x + a.dx) - player.x, (e.y + a.dy) - player.y);
@@ -739,7 +749,6 @@
                         }
                     }
                 } else {
-                    // وحش دورية أفقي
                     let nx = e.x + e.dir;
                     if (map[e.y][nx] === 0) {
                         map[e.y][e.x] = 0;
@@ -749,7 +758,6 @@
                         handleDeath("لمسك وحش الكهف! 👾");
                         return;
                     } else if (map[e.y][nx] === 10) {
-                        // الوحش يسقط في الماء ويموت!
                         map[e.y][e.x] = 0;
                         spawnParticles(nx, e.y, '#00f5d4', 12);
                         enemies.splice(i, 1);
@@ -805,7 +813,6 @@
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            // رسم الجزء المرئي فقط من الخريطة العملاقة حسب موقع الكاميرا
             for (let r = camY; r < Math.min(MAP_ROWS, camY + VIEW_ROWS); r++) {
                 for (let c = camX; c < Math.min(MAP_COLS, camX + VIEW_COLS); c++) {
                     let x = (c - camX) * TILE_SIZE;
@@ -877,7 +884,6 @@
                         ctx.textBaseline = 'middle';
                         ctx.fillText('💣', x + 20, y + 22);
                     } else if (tile === 10) {
-                        // مياه سامة متحركة ومتموجة
                         let wave = Math.sin(animTick + c) * 3;
                         ctx.fillStyle = 'rgba(0, 180, 216, 0.85)';
                         ctx.fillRect(x, y + 3 + wave, TILE_SIZE, TILE_SIZE - 3 - wave);
@@ -887,7 +893,6 @@
                 }
             }
 
-            // رسم الجزيئات المتطايرة
             for (let i = particles.length - 1; i >= 0; i--) {
                 let p = particles[i];
                 p.x += p.vx;
@@ -900,7 +905,6 @@
             }
             ctx.globalAlpha = 1;
 
-            // تأثير الظلام
             if (isDarkLevel) {
                 let px = (player.x - camX) * TILE_SIZE + 20;
                 let py = (player.y - camY) * TILE_SIZE + 20;
@@ -911,7 +915,6 @@
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
             }
 
-            // رسم خريطة مصغرة (Minimap) في الزاوية لتدل اللاعب على الماس والباب!
             drawMinimap();
 
             ctx.restore();
@@ -919,13 +922,13 @@
         }
 
         function drawMinimap() {
-            const scale = 3;
+            const scale = 2;
             const mw = MAP_COLS * scale;
             const mh = MAP_ROWS * scale;
             const mx = canvas.width - mw - 10;
             const my = 10;
 
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.7)';
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
             ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
 
             for (let r = 0; r < MAP_ROWS; r++) {
@@ -960,7 +963,7 @@
 
         function saveHighScore(name, newScore) {
             if (newScore <= 0) return;
-            let board = JSON.parse(localStorage.getItem('diamondGiantBoard')) || [];
+            let board = JSON.parse(localStorage.getItem('diamondMegaBoard')) || [];
             let existing = board.find(item => item.name === name);
             if (existing) {
                 if (newScore > existing.score) existing.score = newScore;
@@ -969,11 +972,11 @@
             }
             board.sort((a, b) => b.score - a.score);
             board = board.slice(0, 5);
-            localStorage.setItem('diamondGiantBoard', JSON.stringify(board));
+            localStorage.setItem('diamondMegaBoard', JSON.stringify(board));
         }
 
         function openLeaderboard() {
-            let board = JSON.parse(localStorage.getItem('diamondGiantBoard')) || [];
+            let board = JSON.parse(localStorage.getItem('diamondMegaBoard')) || [];
             const list = document.getElementById('high-scores-list');
             if (board.length === 0) {
                 list.innerHTML = '<p style="color:#aaa;">لا يوجد أبطال مسجلون بعد.. كن الأول! 🏆</p>';
