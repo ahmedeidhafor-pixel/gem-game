@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>صائد الماس أونلاين | Diamond Hunter Arena</title>
+    <script src="https://unpkg.com"></script>
     <style>
         @import url('https://googleapis.com');
         * {
@@ -205,7 +206,7 @@
             <h1>صائد الماس أونلاين 💎</h1>
             <p style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">اكتب اسم مستخدم بالإنجليزية (مثل: ahmed) وكلمة مرور</p>
             <input type="text" id="auth-username" class="input-field" placeholder="اسم المستخدم (إنجليزي بدون مسافات)">
-            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (4 أحرف أو أرقام)">
+            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (5 أرقام أو أحرف)">
             <p id="auth-error" style="color:#ff4d6d; font-size:12px; margin:6px 0; font-weight:bold;"></p>
             <button class="btn" onclick="handleLogin()">تسجيل الدخول ▶️</button>
             <button class="btn btn-dark" onclick="handleRegister()">إنشاء حساب جديد ✨</button>
@@ -244,7 +245,7 @@
         <div class="glass-card">
             <h2>⚔️ البحث عن خصم أونلاين</h2>
             <div style="font-size:42px; margin:15px 0;">🔍</div>
-            <p id="match-status" style="color:#00f5d4; font-weight:bold;">جاري البحث عن لاعب متصل...</p>
+            <p id="match-status" style="color:#00f5d4; font-weight:bold;">جاري الاتصال بغرفة الأونلاين المباشرة...</p>
             <p id="match-timer" style="font-size:13px; color:#cbd5e1;">سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال 25 ثانية</p>
             <button class="btn btn-dark" onclick="cancelMatchmaking()">إلغاء البحث ❌</button>
         </div>
@@ -297,17 +298,8 @@
             <button class="btn btn-dark" style="max-width:260px;" onclick="exitToMenu()">القائمة الرئيسية 🏠</button>
         </div>
     </div>
-       <script>
+    <script>
         // ================= [ الجزء 6 من 16 ] =================
-        const SUPA_URL = "https://nimble-bublanina-beba22.netlify.app/rest/v1";
-        const SUPA_KEY = "sb_publishable_WYRy1K4FcueeQXONUonyjQ_bvqAvu8P";
-        const SUPA_HEADERS = {
-            "apikey": SUPA_KEY,
-            "Authorization": "Bearer " + SUPA_KEY,
-            "Content-Type": "application/json",
-            "Prefer": "return=representation"
-        };
-
         let currentUser = null;
         let userData = {
             username: "لاعب",
@@ -344,130 +336,82 @@
             if (screenId === 'shop-screen') renderShop();
         }
 
-        window.addEventListener('load', async () => {
-            const saved = localStorage.getItem('diamondSupaSession');
+        window.addEventListener('load', () => {
+            const saved = localStorage.getItem('diamondActiveSession');
             if (saved) {
                 currentUser = JSON.parse(saved);
-                await loadUserDataFromCloud();
+                loadUserDataFromCloud();
                 openScreen('menu-screen');
             }
         });
 
-        async function handleRegister() {
+        function handleRegister() {
             const rawInput = document.getElementById('auth-username').value.trim().toLowerCase();
             const uname = rawInput.split('@')[0].replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
-            if (uname.length < 3 || pass.length < 4) {
-                errEl.innerText = "اكتب اسم مستخدم إنجليزي (3 أحرف على الأقل) وكلمة مرور 4 أحرف.";
+            if (uname.length < 3 || pass.length < 5) {
+                errEl.innerText = "اكتب اسم مستخدم إنجليزي (3 أحرف على الأقل) وكلمة مرور 5 أرقام أو أحرف.";
                 return;
             }
-            errEl.innerText = "جاري إنشاء الحساب على السيرفر...";
-            try {
-                const checkRes = await fetch(`${SUPA_URL}/game_users?username=eq.${uname}&select=username`, { headers: SUPA_HEADERS });
-                const existing = await checkRes.json();
-                if (existing && existing.length > 0) {
-                    errEl.innerText = "اسم المستخدم مسجل بالفعل! اضغط تسجيل الدخول.";
-                    return;
-                }
-                const newRecord = {
-                    username: uname,
-                    password: pass,
-                    gems: uname === "admin" ? 99999 : 50,
-                    trip_level: 1,
-                    pvp_wins: 0,
-                    pvp_score: 0,
-                    unlocked_chars: uname === "admin" ? ["basic", "silver", "gold", "freezer"] : ["basic"],
-                    selected_char: "basic"
-                };
-                const res = await fetch(`${SUPA_URL}/game_users`, {
-                    method: "POST",
-                    headers: SUPA_HEADERS,
-                    body: JSON.stringify(newRecord)
-                });
-                if (!res.ok) throw new Error("تأكد من تشغيل كود SQL لإنشاء الجداول!");
-                currentUser = { username: uname };
-                localStorage.setItem('diamondSupaSession', JSON.stringify(currentUser));
-                mapRowToUserData(newRecord);
-                errEl.innerText = "";
-                openScreen('menu-screen');
-            } catch (e) {
-                errEl.innerText = "خطأ: " + e.message;
+            let accounts = JSON.parse(localStorage.getItem('diamondAllAccounts')) || {};
+            if (accounts[uname]) {
+                errEl.innerText = "اسم المستخدم مسجل بالفعل! اضغط تسجيل الدخول.";
+                return;
             }
+            currentUser = { username: uname };
+            userData = { username: uname, pass: pass, gems: 50, tripLevel: 1, pvpWins: 0, pvpScore: 0, unlockedChars: ["basic"], selectedChar: "basic" };
+            applyAdminPrivileges();
+            accounts[uname] = userData;
+            localStorage.setItem('diamondAllAccounts', JSON.stringify(accounts));
+            localStorage.setItem('diamondActiveSession', JSON.stringify(currentUser));
+            errEl.innerText = "";
+            openScreen('menu-screen');
         }
         // ================= [ الجزء 7 من 16 ] =================
-        function mapRowToUserData(row) {
-            userData = {
-                username: row.username,
-                gems: row.gems ?? 50,
-                tripLevel: row.trip_level ?? 1,
-                pvpWins: row.pvp_wins ?? 0,
-                pvpScore: row.pvp_score ?? 0,
-                unlockedChars: row.unlocked_chars ?? ["basic"],
-                selectedChar: row.selected_char ?? "basic"
-            };
-            applyAdminPrivileges();
-        }
-
-        async function handleLogin() {
+        function handleLogin() {
             const rawInput = document.getElementById('auth-username').value.trim().toLowerCase();
             const uname = rawInput.split('@')[0].replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
-            if (!uname || !pass) {
-                errEl.innerText = "أدخل اسم المستخدم وكلمة المرور.";
+            if (!uname || pass.length < 5) {
+                errEl.innerText = "أدخل اسم المستخدم وكلمة المرور (5 أرقام أو أحرف على الأقل).";
                 return;
             }
-            errEl.innerText = "جاري تسجيل الدخول...";
-            try {
-                const res = await fetch(`${SUPA_URL}/game_users?username=eq.${uname}&password=eq.${encodeURIComponent(pass)}`, { headers: SUPA_HEADERS });
-                const rows = await res.json();
-                if (!rows || rows.length === 0) {
-                    errEl.innerText = "اسم المستخدم أو كلمة المرور غير صحيحة!";
-                    return;
-                }
+            let accounts = JSON.parse(localStorage.getItem('diamondAllAccounts')) || {};
+            if (accounts[uname] && accounts[uname].pass === pass) {
                 currentUser = { username: uname };
-                localStorage.setItem('diamondSupaSession', JSON.stringify(currentUser));
-                mapRowToUserData(rows[0]);
+                userData = Object.assign(userData, accounts[uname]);
+                applyAdminPrivileges();
+                localStorage.setItem('diamondActiveSession', JSON.stringify(currentUser));
                 errEl.innerText = "";
                 openScreen('menu-screen');
-            } catch (e) {
-                errEl.innerText = "تعذر الاتصال بالسيرفر: " + e.message;
+            } else {
+                errEl.innerText = "الحساب غير مسجل أو كلمة المرور خاطئة؛ اضغط 'إنشاء حساب جديد ✨'.";
             }
         }
 
         function logoutUser() {
-            localStorage.removeItem('diamondSupaSession');
+            localStorage.removeItem('diamondActiveSession');
             currentUser = null;
             openScreen('auth-screen');
         }
 
-        async function loadUserDataFromCloud() {
+        function loadUserDataFromCloud() {
             if (!currentUser) return;
-            try {
-                const res = await fetch(`${SUPA_URL}/game_users?username=eq.${currentUser.username}`, { headers: SUPA_HEADERS });
-                const rows = await res.json();
-                if (rows && rows.length > 0) mapRowToUserData(rows[0]);
-            } catch (e) {}
+            let accounts = JSON.parse(localStorage.getItem('diamondAllAccounts')) || {};
+            if (accounts[currentUser.username]) {
+                userData = Object.assign(userData, accounts[currentUser.username]);
+            }
+            applyAdminPrivileges();
         }
 
-        async function saveUserData() {
+        function saveUserData() {
             if (!currentUser) return;
             applyAdminPrivileges();
-            try {
-                await fetch(`${SUPA_URL}/game_users?username=eq.${currentUser.username}`, {
-                    method: "PATCH",
-                    headers: SUPA_HEADERS,
-                    body: JSON.stringify({
-                        gems: userData.gems,
-                        trip_level: userData.tripLevel,
-                        pvp_wins: userData.pvpWins,
-                        pvp_score: userData.pvpScore,
-                        unlocked_chars: userData.unlockedChars,
-                        selected_char: userData.selectedChar
-                    })
-                });
-            } catch (e) {}
+            let accounts = JSON.parse(localStorage.getItem('diamondAllAccounts')) || {};
+            accounts[currentUser.username] = userData;
+            localStorage.setItem('diamondAllAccounts', JSON.stringify(accounts));
         }
 
         function updateMenuUI() {
@@ -499,42 +443,41 @@
             }).join('');
         }
 
-        async function buyChar(id, price) {
+        function buyChar(id, price) {
             if (userData.gems < price) { alert("رصيد الماس غير كافٍ! 💎"); return; }
             userData.gems -= price;
             userData.unlockedChars.push(id);
             userData.selectedChar = id;
-            await saveUserData();
+            saveUserData();
             renderShop();
         }
 
-        async function selectChar(id) {
+        function selectChar(id) {
             userData.selectedChar = id;
-            await saveUserData();
+            saveUserData();
             renderShop();
         }
 
-        async function openLeaderboard() {
+        function openLeaderboard() {
             openScreen('leaderboard-screen');
             const listEl = document.getElementById('global-leaderboard-list');
-            listEl.innerHTML = "<p>جاري تحميل قائمة الأبطال من السيرفر...</p>";
-            try {
-                const res = await fetch(`${SUPA_URL}/game_users?pvp_score=gt.0&order=pvp_score.desc&limit=10`, { headers: SUPA_HEADERS });
-                const players = await res.json();
-                listEl.innerHTML = (!players || players.length === 0)
-                    ? "<p style='color:#aaa;'>لا يوجد أبطال مسجلون بعد.. العب تحدي 1 ضد 1 وكن الأول! 👑</p>"
-                    : players.map((p, i) => `
-                        <div class="score-row ${i === 0 ? 'rank-1' : ''}">
-                            <span>${i === 0 ? '👑' : `#${i + 1}`} ${p.username}</span>
-                            <span style="color:#00f5d4;">${p.pvp_score} نقطة (${p.pvp_wins} فوز)</span>
-                        </div>
-                    `).join('');
-            } catch (e) { listEl.innerHTML = "<p style='color:#aaa;'>تعذر تحميل القائمة</p>"; }
+            let accounts = JSON.parse(localStorage.getItem('diamondAllAccounts')) || {};
+            let players = Object.values(accounts).filter(p => p && p.pvpScore > 0);
+            players.sort((a, b) => b.pvpScore - a.pvpScore);
+            listEl.innerHTML = players.length === 0
+                ? "<p style='color:#aaa;'>لا يوجد أبطال مسجلون بعد.. العب تحدي 1 ضد 1 وكن الأول! 👑</p>"
+                : players.map((p, i) => `
+                    <div class="score-row ${i === 0 ? 'rank-1' : ''}">
+                        <span>${i === 0 ? '👑' : `#${i + 1}`} ${p.username}</span>
+                        <span style="color:#00f5d4;">${p.pvpScore} نقطة (${p.pvpWins} فوز)</span>
+                    </div>
+                `).join('');
         }
         // ================= [ الجزء 8 من 16 ] =================
-        let gameMode = 'trip', roomId = null, isHost = false, isVsAI = false;
+        let gameMode = 'trip', isHost = false, isVsAI = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🤖" };
-        let matchmakingTimeout = null, pvpSyncInterval = null;
+        let matchmakingTimeout = null, peer = null, conn = null;
+        const ARENA_ROOM_ID = "diamond-hunter-egypt-room-1";
 
         function startTripMode() {
             gameMode = 'trip';
@@ -543,80 +486,86 @@
             initGameSession(lvl, Math.floor(Math.random() * 99999));
         }
 
-        async function startOnlineSearch() {
+        function startOnlineSearch() {
             openScreen('matchmaking-screen');
-            document.getElementById('match-status').innerText = "جاري البحث عن لاعب متصل أونلاين...";
-            const minTime = Date.now() - 30000;
+            document.getElementById('match-status').innerText = "جاري الاتصال بغرفة الأونلاين المباشرة...";
+            if (peer) { try { peer.destroy(); } catch (e) {} }
 
-            try {
-                const res = await fetch(`${SUPA_URL}/pvp_rooms?status=eq.waiting&host_name=neq.${userData.username}&created_at=gt.${minTime}&limit=1`, { headers: SUPA_HEADERS });
-                const rooms = await res.json();
+            peer = new Peer(ARENA_ROOM_ID);
 
-                if (rooms && rooms.length > 0) {
-                    const room = rooms[0];
-                    roomId = room.id;
-                    isHost = false; isVsAI = false;
-                    rival = { x: 1, y: 1, gems: 0, name: room.host_name, frozenUntil: 0, emoji: "🧑‍🚀" };
+            peer.on('open', () => {
+                isHost = true;
+                const seed = Math.floor(Math.random() * 99999);
+                document.getElementById('match-status').innerText = "في انتظار دخول لاعب آخر للغرفة...";
 
-                    await fetch(`${SUPA_URL}/pvp_rooms?id=eq.${roomId}`, {
-                        method: "PATCH",
-                        headers: SUPA_HEADERS,
-                        body: JSON.stringify({ guest_name: userData.username, status: "playing" })
-                    });
-                    joinPvPRoom(room.seed);
-                    return;
-                }
-            } catch (e) {}
-
-            roomId = "room_" + Date.now() + "_" + Math.floor(Math.random()*1000);
-            isHost = true;
-            const seed = Math.floor(Math.random() * 99999);
-            try {
-                await fetch(`${SUPA_URL}/pvp_rooms`, {
-                    method: "POST",
-                    headers: SUPA_HEADERS,
-                    body: JSON.stringify({
-                        id: roomId,
-                        host_name: userData.username,
-                        seed: seed,
-                        status: "waiting",
-                        created_at: Date.now()
-                    })
-                });
-            } catch (e) {}
-
-            let sec = 25;
-            document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
-            matchmakingTimeout = setInterval(async () => {
-                sec--;
-                document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
-                try {
-                    const checkRes = await fetch(`${SUPA_URL}/pvp_rooms?id=eq.${roomId}`, { headers: SUPA_HEADERS });
-                    const rData = await checkRes.json();
-                    if (rData && rData.length > 0 && rData[0].guest_name) {
-                        clearInterval(matchmakingTimeout);
-                        isVsAI = false;
-                        rival = { x: 1, y: 1, gems: 0, name: rData[0].guest_name, frozenUntil: 0, emoji: "🧑‍🚀" };
-                        joinPvPRoom(seed);
-                        return;
-                    }
-                } catch (e) {}
-
-                if (sec <= 0) {
+                peer.on('connection', (connection) => {
+                    conn = connection;
+                    isVsAI = false;
                     clearInterval(matchmakingTimeout);
-                    fetch(`${SUPA_URL}/pvp_rooms?id=eq.${roomId}`, { method: "DELETE", headers: SUPA_HEADERS }).catch(()=>{});
+                    setupPeerEvents(seed);
+                    conn.on('open', () => {
+                        conn.send({ type: 'init', name: userData.username, seed: seed });
+                        joinPvPRoom(seed);
+                    });
+                });
+
+                let sec = 25;
+                document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
+                matchmakingTimeout = setInterval(() => {
+                    sec--;
+                    document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
+                    if (sec <= 0) {
+                        clearInterval(matchmakingTimeout);
+                        try { peer.destroy(); } catch (e) {}
+                        isVsAI = true;
+                        rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
+                        joinPvPRoom(seed);
+                    }
+                }, 1000);
+            });
+
+            peer.on('error', (err) => {
+                if (err.type === 'unavailable-id') {
+                    isHost = false;
+                    isVsAI = false;
+                    peer = new Peer();
+                    peer.on('open', () => {
+                        conn = peer.connect(ARENA_ROOM_ID);
+                        setupPeerEvents(null);
+                        conn.on('open', () => {
+                            conn.send({ type: 'hello', name: userData.username });
+                        });
+                    });
+                } else {
                     isVsAI = true;
                     rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
-                    joinPvPRoom(seed);
+                    joinPvPRoom(Math.floor(Math.random() * 99999));
                 }
-            }, 1000);
+            });
         }
 
-        async function cancelMatchmaking() {
+        function setupPeerEvents(hostSeed) {
+            conn.on('data', (data) => {
+                if (data.type === 'hello' && isHost) {
+                    rival.name = data.name;
+                    rival.emoji = "🧑‍🚀";
+                } else if (data.type === 'init' && !isHost) {
+                    rival.name = data.name;
+                    rival.emoji = "🧑‍🚀";
+                    joinPvPRoom(data.seed);
+                } else if (data.type === 'sync') {
+                    rival.x = data.x;
+                    rival.y = data.y;
+                    rival.gems = data.gems;
+                    document.getElementById('hud-rival-gems').innerText = rival.gems;
+                    if (data.frozen > playerFrozenUntil) playerFrozenUntil = data.frozen;
+                }
+            });
+        }
+
+        function cancelMatchmaking() {
             clearInterval(matchmakingTimeout);
-            if (roomId) {
-                fetch(`${SUPA_URL}/pvp_rooms?id=eq.${roomId}`, { method: "DELETE", headers: SUPA_HEADERS }).catch(()=>{});
-            }
+            if (peer) { try { peer.destroy(); } catch (e) {} }
             openScreen('menu-screen');
         }
 
@@ -624,38 +573,17 @@
             gameMode = 'pvp';
             let pvpLvl = Math.min(9, Math.floor(userData.tripLevel / 2));
             initGameSession(pvpLvl, seed);
-
-            if (!isVsAI) {
-                pvpSyncInterval = setInterval(async () => {
-                    if (isPaused) return;
-                    try {
-                        const res = await fetch(`${SUPA_URL}/pvp_rooms?id=eq.${roomId}`, { headers: SUPA_HEADERS });
-                        const rows = await res.json();
-                        if (rows && rows.length > 0) {
-                            const d = rows[0];
-                            rival.x = isHost ? d.guest_x : d.host_x;
-                            rival.y = isHost ? d.guest_y : d.host_y;
-                            rival.gems = isHost ? d.guest_gems : d.host_gems;
-                            let rFrozen = isHost ? d.host_frozen : d.guest_frozen;
-                            document.getElementById('hud-rival-gems').innerText = rival.gems;
-                            if (rFrozen > playerFrozenUntil) playerFrozenUntil = rFrozen;
-                        }
-                    } catch (e) {}
-                }, 400);
-            }
         }
 
         function syncPvPState() {
-            if (gameMode !== 'pvp' || isVsAI || !roomId) return;
-            const payload = isHost
-                ? { host_x: player.x, host_y: player.y, host_gems: gemsCollected, guest_frozen: rival.frozenUntil }
-                : { guest_x: player.x, guest_y: player.y, guest_gems: gemsCollected, host_frozen: rival.frozenUntil };
-
-            fetch(`${SUPA_URL}/pvp_rooms?id=eq.${roomId}`, {
-                method: "PATCH",
-                headers: SUPA_HEADERS,
-                body: JSON.stringify(payload)
-            }).catch(()=>{});
+            if (gameMode !== 'pvp' || isVsAI || !conn || !conn.open) return;
+            conn.send({
+                type: 'sync',
+                x: player.x,
+                y: player.y,
+                gems: gemsCollected,
+                frozen: rival.frozenUntil
+            });
         }
         // ================= [ الجزء 9 من 16 ] =================
         const canvas = document.getElementById('gameCanvas');
@@ -857,13 +785,13 @@
             renderLoop();
         }
 
-        async function adminSkipLevel() {
+        function adminSkipLevel() {
             if (!isAdminUser() || isPaused) return;
             if (gameMode === 'trip') {
                 if (currentLevel + 1 >= userData.tripLevel && userData.tripLevel < 10) {
                     userData.tripLevel = currentLevel + 2;
                 }
-                await saveUserData();
+                saveUserData();
                 if (currentLevel + 1 < 10) initGameSession(currentLevel + 1, Math.floor(Math.random() * 99999));
                 else exitToMenu();
             } else if (gameMode === 'pvp') {
@@ -977,7 +905,7 @@
             }
         }
 
-        async function movePlayer(dx, dy) {
+        function movePlayer(dx, dy) {
             if (isPaused || Date.now() < playerFrozenUntil) return;
             let nx = player.x + dx, ny = player.y + dy;
             if (nx < 0 || nx >= MAP_COLS || ny < 0 || ny >= MAP_ROWS) return;
@@ -1008,7 +936,7 @@
                 if (currentLevel + 1 >= userData.tripLevel && userData.tripLevel < 10) {
                     userData.tripLevel = currentLevel + 2;
                 }
-                await saveUserData();
+                saveUserData();
                 if (currentLevel + 1 < 10) {
                     showEndScreen(`اجتزت المستوى ${currentLevel + 1}! 🎉`, `رصيد الماس الإجمالي: ${userData.gems} 💎`, "المستوى التالي ➡️", () => initGameSession(currentLevel + 1, Math.floor(Math.random()*99999)));
                 } else {
@@ -1025,7 +953,7 @@
             syncPvPState();
         }
         // ================= [ الجزء 12 من 16 ] =================
-        async function finishPvPMatch() {
+        function finishPvPMatch() {
             if (isPaused) return;
             isPaused = true;
             clearIntervals();
@@ -1035,11 +963,11 @@
                 userData.pvpWins++;
                 userData.pvpScore += 100 + (gemsCollected * 10);
                 userData.gems += 25;
-                await saveUserData();
+                saveUserData();
                 showEndScreen("فزت بالتحدي! 🏆", `جمعت ${gemsCollected}💎 مقابل ${rival.gems}💎 للخصم!<br>حصلت على +25💎 مكافأة وتم تسجيلك في قائمة الأبطال!`, "تحدي جديد ⚔️", startOnlineSearch);
             } else {
                 playSound('lose');
-                await saveUserData();
+                saveUserData();
                 showEndScreen("انتهى التحدي! ⚔️", `الخصم جمع ${rival.gems}💎 وأنت جمعت ${gemsCollected}💎.<br>طور شخصيتك من المتجر وحاول مجدداً!`, "تحدي جديد ⚔️", startOnlineSearch);
             }
         }
@@ -1218,7 +1146,7 @@
         function clearIntervals() {
             clearInterval(physicsInterval); clearInterval(enemyInterval);
             clearInterval(timerInterval); clearInterval(waterInterval);
-            clearInterval(aiInterval); clearInterval(pvpSyncInterval);
+            clearInterval(aiInterval);
             cancelAnimationFrame(renderLoopId);
         }
         // ================= [ الجزء 16 من 16 ] =================
