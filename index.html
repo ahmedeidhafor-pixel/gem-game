@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>صائد الماس: العالم الضخم</title>
+    <title>صائد الماس: العالم المفتوح</title>
     <style>
         @import url('https://googleapis.com');
         * {
@@ -12,173 +12,154 @@
             -webkit-user-select: none;
             font-family: 'Cairo', sans-serif;
         }
-        body {
-            background: radial-gradient(circle at top, #130f40 0%, #060711 100%);
+        html, body {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #060711;
             color: #fff;
+            touch-action: none;
+        }
+        #game-wrapper {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
             display: flex;
             flex-direction: column;
-            align-items: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 8px;
-            overflow-y: auto;
         }
-        #header {
-            width: 100%;
-            max-width: 600px;
+        #top-hud {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            z-index: 20;
             display: flex;
             flex-wrap: wrap;
             justify-content: space-between;
             align-items: center;
-            background: rgba(255, 255, 255, 0.08);
-            backdrop-filter: blur(12px);
-            padding: 8px 12px;
-            border-radius: 14px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            font-size: 13px;
-            font-weight: 800;
-            gap: 5px;
+            gap: 6px;
+            pointer-events: none;
+        }
+        .hud-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            pointer-events: auto;
         }
         .stat-box {
-            background: rgba(0, 0, 0, 0.55);
-            padding: 4px 9px;
-            border-radius: 8px;
-            border: 1px solid rgba(0, 245, 212, 0.3);
-            color: #e0fbfc;
-        }
-        #challenge-bar {
-            width: 100%;
-            max-width: 600px;
-            background: linear-gradient(90deg, rgba(239, 35, 60, 0.3), rgba(58, 12, 163, 0.3));
-            border: 1px solid rgba(239, 35, 60, 0.6);
+            background: rgba(10, 12, 28, 0.78);
+            backdrop-filter: blur(8px);
+            padding: 5px 11px;
             border-radius: 10px;
-            padding: 5px 10px;
-            margin-top: 6px;
-            font-size: 12px;
-            text-align: center;
-            color: #ffb3c1;
-            font-weight: bold;
+            border: 1px solid rgba(0, 245, 212, 0.35);
+            color: #e0fbfc;
+            font-size: 13px;
+            font-weight: 800;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.4);
         }
-        #canvas-container {
-            position: relative;
-            width: 100%;
-            max-width: 600px;
-            margin: 8px 0;
-            border-radius: 16px;
-            overflow: hidden;
-            box-shadow: 0 0 25px rgba(0, 245, 212, 0.25);
-            border: 3px solid #00f5d4;
+        .hud-btn {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            color: #fff;
+            border: 1px solid rgba(0, 245, 212, 0.5);
+            border-radius: 10px;
+            padding: 5px 11px;
+            font-size: 13px;
+            font-weight: 800;
+            cursor: pointer;
+            transition: 0.15s;
+        }
+        .hud-btn:active { transform: scale(0.94); }
+        .dev-skip-btn {
+            background: linear-gradient(45deg, #f72585, #b5179e);
+            border-color: #ff70a6;
+        }
+        #challenge-toast {
+            position: absolute;
+            top: 56px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 15;
+            background: rgba(239, 35, 60, 0.75);
+            backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 117, 143, 0.6);
+            border-radius: 20px;
+            padding: 3px 14px;
+            font-size: 12px;
+            font-weight: bold;
+            color: #fff;
+            white-space: nowrap;
+            pointer-events: none;
         }
         canvas {
             width: 100%;
-            height: auto;
+            height: 100%;
             display: block;
             background-color: #05050c;
-            touch-action: none;
+            cursor: grab;
         }
+        canvas:active { cursor: grabbing; }
         #overlay {
             position: absolute;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(6, 7, 17, 0.93);
-            backdrop-filter: blur(8px);
+            inset: 0;
+            background: rgba(6, 7, 17, 0.92);
+            backdrop-filter: blur(10px);
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
             text-align: center;
-            padding: 18px;
-            z-index: 10;
+            padding: 20px;
+            z-index: 30;
         }
         #overlay h2 {
-            margin: 0 0 8px;
+            margin: 0 0 10px;
             background: linear-gradient(45deg, #00f5d4, #fee440);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            font-size: 26px;
+            font-size: 32px;
             font-weight: 900;
         }
-        #overlay p { margin: 0 0 14px; color: #cbd5e1; font-size: 14px; line-height: 1.5; }
-        #player-name-input {
-            padding: 9px 14px;
-            border-radius: 10px;
-            border: 2px solid #00f5d4;
-            background: rgba(0, 0, 0, 0.6);
-            color: #fff;
+        #overlay p {
+            margin: 0 0 16px;
+            color: #cbd5e1;
             font-size: 15px;
+            max-width: 450px;
+            line-height: 1.6;
+        }
+        #player-name-input {
+            padding: 11px 16px;
+            border-radius: 12px;
+            border: 2px solid #00f5d4;
+            background: rgba(0, 0, 0, 0.65);
+            color: #fff;
+            font-size: 16px;
             text-align: center;
-            margin-bottom: 14px;
+            margin-bottom: 16px;
             outline: none;
-            width: 80%;
-            max-width: 250px;
+            width: 85%;
+            max-width: 280px;
+            user-select: text;
+            -webkit-user-select: text;
         }
         .btn {
-            padding: 11px 30px;
-            font-size: 17px;
+            padding: 13px 36px;
+            font-size: 18px;
             background: linear-gradient(45deg, #00f5d4, #00bbf9);
             color: #060711;
             border: none;
-            border-radius: 12px;
+            border-radius: 14px;
             cursor: pointer;
             font-weight: 900;
-            box-shadow: 0 4px 15px rgba(0, 245, 212, 0.4);
+            box-shadow: 0 4px 20px rgba(0, 245, 212, 0.45);
         }
         .btn:active { transform: scale(0.95); }
-        #controls {
-            display: grid;
-            grid-template-columns: repeat(3, 56px);
-            grid-template-rows: repeat(2, 56px);
-            gap: 8px;
-            margin: 2px 0 8px;
-            direction: ltr;
-        }
-        .dpad-btn {
-            background: rgba(255, 255, 255, 0.1);
-            border: 2px solid rgba(0, 245, 212, 0.45);
-            border-radius: 50%;
-            color: #fff;
-            font-size: 22px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            touch-action: manipulation;
-        }
-        .dpad-btn:active {
-            background: rgba(0, 245, 212, 0.55);
-            transform: scale(0.92);
-        }
-        #btn-up { grid-column: 2; grid-row: 1; }
-        #btn-left { grid-column: 1; grid-row: 2; }
-        #btn-down { grid-column: 2; grid-row: 2; }
-        #btn-right { grid-column: 3; grid-row: 2; }
-        #toolbar {
-            display: flex;
-            flex-wrap: wrap;
-            width: 100%;
-            max-width: 600px;
-            gap: 6px;
-        }
-        .small-btn {
-            flex: 1;
-            min-width: 110px;
-            padding: 9px 6px;
-            background: rgba(255, 255, 255, 0.08);
-            color: #fff;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            border-radius: 10px;
-            font-size: 12px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-        .dev-skip-btn {
-            background: linear-gradient(45deg, #f72585, #b5179e);
-            border: 1px solid #ff70a6;
-            color: #fff;
-        }
         #leaderboard-modal {
             display: none;
             position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
+            inset: 0;
             background: rgba(0, 0, 0, 0.85);
             backdrop-filter: blur(8px);
             z-index: 50;
@@ -195,7 +176,7 @@
             padding: 20px;
             text-align: center;
         }
-        .modal-card h3 { color: #fee440; margin-top: 0; font-size: 21px; }
+        .modal-card h3 { color: #fee440; margin-top: 0; font-size: 22px; }
         .score-row {
             display: flex;
             justify-content: space-between;
@@ -203,47 +184,46 @@
             margin: 6px 0;
             background: rgba(255, 255, 255, 0.06);
             border-radius: 8px;
-            font-size: 14px;
+            font-size: 15px;
         }
         .rank-1 { border: 1px solid #fee440; background: rgba(254, 228, 64, 0.15); font-weight: 900; }
     </style>
 </head>
 <body>
+    <div id="game-wrapper">
+        <!-- شريط المعلومات والأزرار العلوية -->
+        <div id="top-hud">
+            <div class="hud-group">
+                <div class="stat-box">🗺️ جيم <span id="level">1</span></div>
+                <div class="stat-box">💎 <span id="gems">0</span>/<span id="total-gems">0</span></div>
+                <div class="stat-box">❤️ <span id="lives">3</span></div>
+                <div class="stat-box">⏱️ <span id="timer">180</span>ث</div>
+                <div class="stat-box">🏆 <span id="score">0</span></div>
+            </div>
+            <div class="hud-group">
+                <button class="hud-btn" id="minimap-btn" onclick="toggleMinimap()">🗺️ الخريطة: مغلقة</button>
+                <button class="hud-btn dev-skip-btn" onclick="skipToNextLevel()">⏭️ تخطي (معاينة)</button>
+                <button class="hud-btn" onclick="openLeaderboard()">🏆 الأبطال</button>
+                <button class="hud-btn" onclick="restartLevel()">🔄 إعادة</button>
+                <button class="hud-btn" id="sound-btn" onclick="toggleSound()">🔊</button>
+            </div>
+        </div>
 
-    <div id="header">
-        <div class="stat-box">🗺️ جيم <span id="level">1</span></div>
-        <div class="stat-box">💎 <span id="gems">0</span>/<span id="total-gems">0</span></div>
-        <div class="stat-box">❤️ <span id="lives">3</span></div>
-        <div class="stat-box">⏱️ <span id="timer">200</span>ث</div>
-        <div class="stat-box">🏆 <span id="score">0</span></div>
-    </div>
+        <div id="challenge-toast">🎯 اسحب بإصبعك أو بالماوس في أي اتجاه للتحرك!</div>
 
-    <div id="challenge-bar">🎯 الجيم 1: استكشف الخريطة الضخمة واجمع الماسات!</div>
+        <!-- شاشة اللعب الكاملة -->
+        <canvas id="gameCanvas"></canvas>
 
-    <div id="canvas-container">
-        <canvas id="gameCanvas" width="600" height="440"></canvas>
+        <!-- شاشة البداية والنهاية -->
         <div id="overlay">
-            <h2 id="overlay-title">صائد الماس: العالم الضخم 💎</h2>
-            <p id="overlay-msg">خريطة شاسعة مليئة بالماسات والصخور والمياه السامة 💧 والوحوش 👾!</p>
+            <h2 id="overlay-title">صائد الماس PRO 💎</h2>
+            <p id="overlay-msg">تحرك بالسحب باللمس على الموبايل أو بالماوس على الكمبيوتر!<br>خرائط تكبر باستمرار، مياه سامة 💧، ووحوش مطاردِة 👹</p>
             <input type="text" id="player-name-input" placeholder="اكتب اسمك للوحة الأبطال..." maxlength="15">
             <button class="btn" id="start-btn" onclick="startGame()">ابدأ المغامرة ▶️</button>
         </div>
     </div>
 
-    <div id="controls">
-        <button class="dpad-btn" id="btn-up" ontouchstart="movePlayer(0,-1); event.preventDefault();" onclick="movePlayer(0,-1)">⬆️</button>
-        <button class="dpad-btn" id="btn-left" ontouchstart="movePlayer(-1,0); event.preventDefault();" onclick="movePlayer(-1,0)">⬅️</button>
-        <button class="dpad-btn" id="btn-down" ontouchstart="movePlayer(0,1); event.preventDefault();" onclick="movePlayer(0,1)">⬇️</button>
-        <button class="dpad-btn" id="btn-right" ontouchstart="movePlayer(1,0); event.preventDefault();" onclick="movePlayer(1,0)">➡️</button>
-    </div>
-
-    <div id="toolbar">
-        <button class="small-btn dev-skip-btn" onclick="skipToNextLevel()">⏭️ تخطي للمرحلة التالية (معاينة)</button>
-        <button class="small-btn" onclick="openLeaderboard()">🏆 الأبطال</button>
-        <button class="small-btn" onclick="restartLevel()">🔄 إعادة</button>
-        <button class="small-btn" id="sound-btn" onclick="toggleSound()">🔊 الصوت</button>
-    </div>
-
+    <!-- نافذة لوحة الأبطال -->
     <div id="leaderboard-modal">
         <div class="modal-card">
             <h3>👑 قائمة أفضل اللاعبين</h3>
@@ -255,15 +235,13 @@
     <script>
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
-        const TILE_SIZE = 40;
-        const VIEW_COLS = 15;
-        const VIEW_ROWS = 11;
+        const TILE_SIZE = 44;
 
-        // أبعاد الخريطة الضخمة جداً (تبدأ 50×36 وتزداد كل جيم!)
-        let MAP_COLS = 50;
-        let MAP_ROWS = 36;
+        let MAP_COLS = 40;
+        let MAP_ROWS = 30;
         let camX = 0;
         let camY = 0;
+        let showMinimap = false; // الخريطة مغلقة افتراضياً وتُفتح بالضغط
 
         let soundEnabled = true;
         let audioCtx = null;
@@ -271,7 +249,7 @@
         let currentLevel = 0;
         let map = [];
         let player = { x: 1, y: 1 };
-        let exitPos = { x: 48, y: 34 };
+        let exitPos = { x: 38, y: 28 };
         let exitOpen = false;
         let enemies = [];
         let particles = [];
@@ -279,13 +257,27 @@
         let totalGems = 0;
         let score = 0;
         let lives = 3;
-        let timeLeft = 200;
+        let timeLeft = 180;
         let isPaused = true;
         let isDarkLevel = false;
         let fallingObjects = new Set();
         let screenShake = 0;
         let animTick = 0;
         let physicsInterval, enemyInterval, timerInterval, waterInterval, renderLoopId;
+
+        // ضبط أبعاد الكانفاس لتملأ الشاشة بالكامل تلقائياً
+        function resizeCanvas() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            if (map.length > 0) updateCamera();
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        function toggleMinimap() {
+            showMinimap = !showMinimap;
+            document.getElementById('minimap-btn').innerText = showMinimap ? '🗺️ الخريطة: مفتوحة' : '🗺️ الخريطة: مغلقة';
+        }
 
         function playSound(type) {
             if (!soundEnabled) return;
@@ -346,12 +338,12 @@
 
         function toggleSound() {
             soundEnabled = !soundEnabled;
-            document.getElementById('sound-btn').innerText = soundEnabled ? '🔊 الصوت' : '🔇 صامت';
+            document.getElementById('sound-btn').innerText = soundEnabled ? '🔊' : '🔇';
         }
         function generateLevelMap(lvl) {
-            // الخريطة ضخمة جداً: تبدأ 50×36 وتزداد 5 أعمدة و4 صفوف مع كل مرحلة!
-            MAP_COLS = 50 + (lvl * 5);
-            MAP_ROWS = 36 + (lvl * 4);
+            // نمو تدريجي ناعم ومستمر إلى ما لا نهاية (يبدأ 40×30 ويصل 90×65 عند مستوى 100 ويستمر)
+            MAP_COLS = 40 + Math.floor(lvl * 0.5);
+            MAP_ROWS = 30 + Math.floor(lvl * 0.35);
 
             let grid = [];
             for (let r = 0; r < MAP_ROWS; r++) {
@@ -370,24 +362,26 @@
 
             let totalArea = (MAP_COLS - 2) * (MAP_ROWS - 2);
 
-            // 1. جدران داخلية بنسبة 8% من مساحة الخريطة لتكوين ممرات طبيعية
-            let wallCount = Math.floor(totalArea * (0.07 + lvl * 0.005));
+            // 1. جدران داخلية متوازنة
+            let wallRatio = Math.min(0.12, 0.06 + (lvl * 0.0006));
+            let wallCount = Math.floor(totalArea * wallRatio);
             for (let i = 0; i < wallCount; i++) {
                 let r = 2 + Math.floor(Math.random() * (MAP_ROWS - 4));
                 let c = 2 + Math.floor(Math.random() * (MAP_COLS - 4));
                 if (grid[r][c] === 1) grid[r][c] = 2;
             }
 
-            // 2. حجارة وصخور كثيفة بنسبة 16% من مساحة الخريطة (مئات الصخور المتناثرة)
-            let rockCount = Math.floor(totalArea * (0.15 + lvl * 0.008));
+            // 2. صخور بكثافة طبيعية تتناسب مع المساحة
+            let rockRatio = Math.min(0.22, 0.14 + (lvl * 0.0008));
+            let rockCount = Math.floor(totalArea * rockRatio);
             for (let i = 0; i < rockCount; i++) {
                 let r = 1 + Math.floor(Math.random() * (MAP_ROWS - 3));
                 let c = 2 + Math.floor(Math.random() * (MAP_COLS - 3));
                 if (grid[r][c] === 1) grid[r][c] = 3;
             }
 
-            // 3. الماسات بكثافة عالية تتناسب مع حجم الخريطة (تبدأ من ~45 ماسة وتصل لأكثر من 120 ماسة!)
-            let gemTarget = Math.floor(totalArea * 0.028) + (lvl * 6);
+            // 3. الماسات بكثافة متوازنة
+            let gemTarget = Math.floor(totalArea * 0.025) + Math.floor(lvl * 0.5);
             let placedGems = 0;
             let attempt = 0;
             while (placedGems < gemTarget && attempt < totalArea * 3) {
@@ -400,8 +394,8 @@
                 }
             }
 
-            // 4. برك المياه السامة القاتلة (تزداد عدداً وحجماً كل جيم)
-            let waterPools = 6 + (lvl * 3);
+            // 4. برك المياه السامة القاتلة
+            let waterPools = 4 + Math.floor(lvl * 0.4);
             for (let w = 0; w < waterPools; w++) {
                 let wr = 3 + Math.floor(Math.random() * (MAP_ROWS - 7));
                 let wc = 3 + Math.floor(Math.random() * (MAP_COLS - 7));
@@ -414,9 +408,10 @@
                 }
             }
 
-            // 5. تراب صخري صلب (من الجيم 2)
+            // 5. تراب صخري صلب
             if (lvl >= 1) {
-                let hardDirt = Math.floor(totalArea * (0.06 + lvl * 0.01));
+                let hardRatio = Math.min(0.15, 0.04 + (lvl * 0.001));
+                let hardDirt = Math.floor(totalArea * hardRatio);
                 for (let i = 0; i < hardDirt; i++) {
                     let r = 1 + Math.floor(Math.random() * (MAP_ROWS - 2));
                     let c = 1 + Math.floor(Math.random() * (MAP_COLS - 2));
@@ -424,8 +419,8 @@
                 }
             }
 
-            // 6. ألغام أرضية متفجرة (تزداد كل جيم)
-            let bombCount = 10 + (lvl * 5);
+            // 6. ألغام أرضية متفجرة
+            let bombCount = 6 + Math.floor(lvl * 0.6);
             for (let i = 0; i < bombCount; i++) {
                 let r = 2 + Math.floor(Math.random() * (MAP_ROWS - 3));
                 let c = 2 + Math.floor(Math.random() * (MAP_COLS - 3));
@@ -437,9 +432,9 @@
             grid[exitPos.y - 1][exitPos.x] = 1;
             grid[exitPos.y][exitPos.x - 1] = 1;
 
-            // 7. وحوش الكهف المتنوعة (تنتشر في أرجاء الخريطة الضخمة)
+            // 7. وحوش الكهف
             enemies = [];
-            let enemyCount = 8 + (lvl * 4);
+            let enemyCount = 5 + Math.floor(lvl * 0.5);
             for (let e = 0; e < enemyCount; e++) {
                 let er = 4 + Math.floor(Math.random() * (MAP_ROWS - 6));
                 let ec = 5 + Math.floor(Math.random() * (MAP_COLS - 7));
@@ -458,20 +453,16 @@
             currentLevel = lvl;
             isDarkLevel = (lvl >= 3 && lvl % 2 === 1);
             
-            let difficultyMsg = `🔥 جيم ${lvl + 1} | خريطة ضخمة (${MAP_COLS}×${MAP_ROWS}) | احذر المياه 💧 والوحوش 👹`;
-            if (isDarkLevel) difficultyMsg += " + تحدي الظلام 🔦";
-            
             map = generateLevelMap(lvl);
-            // تحديث الأبعاد في شريط التحدي بعد التوليد
-            difficultyMsg = `🔥 جيم ${lvl + 1} | خريطة ضخمة (${MAP_COLS}×${MAP_ROWS}) | احذر المياه 💧 والوحوش 👹` + (isDarkLevel ? " + الظلام 🔦" : "");
-            document.getElementById('challenge-bar').innerText = difficultyMsg;
+            let msg = `جيم ${lvl + 1} (${MAP_COLS}×${MAP_ROWS}) | احذر المياه 💧 والوحوش 👹` + (isDarkLevel ? " + الظلام 🔦" : "");
+            document.getElementById('challenge-toast').innerText = msg;
 
             player = { x: 1, y: 1 };
             gemsCollected = 0;
             exitOpen = false;
             fallingObjects.clear();
             particles = [];
-            timeLeft = 220 + (lvl * 20);
+            timeLeft = 180 + Math.floor(lvl * 4);
 
             totalGems = 0;
             for (let r = 0; r < MAP_ROWS; r++) {
@@ -486,8 +477,8 @@
             document.getElementById('overlay').style.display = 'none';
             document.getElementById('player-name-input').style.display = 'none';
 
-            let enemySpeed = Math.max(200, 420 - (lvl * 25));
-            let waterSpreadSpeed = Math.max(1100, 2800 - (lvl * 220));
+            let enemySpeed = Math.max(200, 420 - (lvl * 15));
+            let waterSpreadSpeed = Math.max(1100, 2800 - (lvl * 120));
 
             physicsInterval = setInterval(updatePhysics, 200);
             enemyInterval = setInterval(updateEnemies, enemySpeed);
@@ -496,13 +487,12 @@
                 if (!isPaused) {
                     timeLeft--;
                     updateUI();
-                    if (timeLeft <= 0) handleDeath("انتهى الوقت في الخريطة الضخمة! ⏱️");
+                    if (timeLeft <= 0) handleDeath("انتهى الوقت! ⏱️");
                 }
             }, 1000);
             renderLoop();
         }
 
-        // الزر المؤقت للتنقل السريع ومعاينة المراحل
         function skipToNextLevel() {
             const inputName = document.getElementById('player-name-input').value.trim();
             if (inputName) playerName = inputName;
@@ -511,10 +501,14 @@
         }
 
         function updateCamera() {
-            let targetCamX = player.x - Math.floor(VIEW_COLS / 2);
-            let targetCamY = player.y - Math.floor(VIEW_ROWS / 2);
-            camX = Math.max(0, Math.min(MAP_COLS - VIEW_COLS, targetCamX));
-            camY = Math.max(0, Math.min(MAP_ROWS - VIEW_ROWS, targetCamY));
+            // الكاميرا تتوسط اللاعب بدقة مهما كان حجم شاشة الكمبيوتر أو الموبايل
+            let pxCenter = player.x * TILE_SIZE + TILE_SIZE / 2;
+            let pyCenter = player.y * TILE_SIZE + TILE_SIZE / 2;
+            let maxCamX = Math.max(0, MAP_COLS * TILE_SIZE - canvas.width);
+            let maxCamY = Math.max(0, MAP_ROWS * TILE_SIZE - canvas.height);
+
+            camX = Math.max(0, Math.min(maxCamX, pxCenter - canvas.width / 2));
+            camY = Math.max(0, Math.min(maxCamY, pyCenter - canvas.height / 2));
         }
 
         function startGame() {
@@ -540,8 +534,8 @@
         function spawnParticles(x, y, color, count = 10) {
             for (let i = 0; i < count; i++) {
                 particles.push({
-                    x: x * TILE_SIZE + 20,
-                    y: y * TILE_SIZE + 20,
+                    x: x * TILE_SIZE + TILE_SIZE / 2,
+                    y: y * TILE_SIZE + TILE_SIZE / 2,
                     vx: (Math.random() - 0.5) * 6,
                     vy: (Math.random() - 0.5) * 6,
                     life: 1.0,
@@ -813,18 +807,24 @@
 
             ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-            for (let r = camY; r < Math.min(MAP_ROWS, camY + VIEW_ROWS); r++) {
-                for (let c = camX; c < Math.min(MAP_COLS, camX + VIEW_COLS); c++) {
-                    let x = (c - camX) * TILE_SIZE;
-                    let y = (r - camY) * TILE_SIZE;
+            // حساب الأعمدة والصفوف المرئية فقط بناءً على حجم شاشة الجهاز
+            let startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
+            let endCol = Math.min(MAP_COLS, Math.ceil((camX + canvas.width) / TILE_SIZE));
+            let startRow = Math.max(0, Math.floor(camY / TILE_SIZE));
+            let endRow = Math.min(MAP_ROWS, Math.ceil((camY + canvas.height) / TILE_SIZE));
+
+            for (let r = startRow; r < endRow; r++) {
+                for (let c = startCol; c < endCol; c++) {
+                    let x = c * TILE_SIZE - camX;
+                    let y = r * TILE_SIZE - camY;
                     let tile = map[r][c];
 
                     if (tile === 1) {
                         ctx.fillStyle = '#9c4221';
                         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
                         ctx.fillStyle = '#7b341e';
-                        ctx.fillRect(x + 6, y + 6, 5, 5);
-                        ctx.fillRect(x + 24, y + 22, 6, 6);
+                        ctx.fillRect(x + 7, y + 7, 5, 5);
+                        ctx.fillRect(x + 26, y + 24, 6, 6);
                     } else if (tile === 9) {
                         ctx.fillStyle = '#5c4d3c';
                         ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
@@ -837,58 +837,58 @@
                         ctx.lineWidth = 1;
                         ctx.strokeRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
                     } else if (tile === 3) {
-                        let grad = ctx.createRadialGradient(x + 15, y + 15, 3, x + 20, y + 20, 17);
+                        let grad = ctx.createRadialGradient(x + 16, y + 16, 4, x + 22, y + 22, 18);
                         grad.addColorStop(0, '#cbd5e1');
                         grad.addColorStop(1, '#475569');
                         ctx.fillStyle = grad;
                         ctx.beginPath();
-                        ctx.arc(x + 20, y + 21, 16, 0, Math.PI * 2);
+                        ctx.arc(x + 22, y + 22, 17, 0, Math.PI * 2);
                         ctx.fill();
                     } else if (tile === 4) {
                         ctx.shadowColor = '#00f5d4';
-                        ctx.shadowBlur = 10;
+                        ctx.shadowBlur = 12;
                         ctx.fillStyle = '#00f5d4';
                         ctx.beginPath();
-                        ctx.moveTo(x + 20, y + 5);
-                        ctx.lineTo(x + 35, y + 20);
-                        ctx.lineTo(x + 20, y + 35);
-                        ctx.lineTo(x + 5, y + 20);
+                        ctx.moveTo(x + 22, y + 6);
+                        ctx.lineTo(x + 38, y + 22);
+                        ctx.lineTo(x + 22, y + 38);
+                        ctx.lineTo(x + 6, y + 22);
                         ctx.closePath();
                         ctx.fill();
                         ctx.shadowBlur = 0;
                     } else if (tile === 5) {
-                        ctx.font = '28px Arial';
+                        ctx.font = '30px Arial';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
-                        ctx.fillText('👷', x + 20, y + 22);
+                        ctx.fillText('👷', x + 22, y + 24);
                     } else if (tile === 6) {
                         ctx.fillStyle = exitOpen ? '#10b981' : '#334155';
                         ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 4);
-                        ctx.font = '22px Arial';
+                        ctx.font = '24px Arial';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
-                        ctx.fillText(exitOpen ? '🚪' : '🔒', x + 20, y + 22);
+                        ctx.fillText(exitOpen ? '🚪' : '🔒', x + 22, y + 24);
                     } else if (tile === 7) {
-                        ctx.font = '28px Arial';
+                        ctx.font = '30px Arial';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
-                        ctx.fillText('👾', x + 20, y + 22);
+                        ctx.fillText('👾', x + 22, y + 24);
                     } else if (tile === 11) {
+                        ctx.font = '30px Arial';
+                        ctx.textAlign = 'center';
+                        ctx.textBaseline = 'middle';
+                        ctx.fillText('👹', x + 22, y + 24);
+                    } else if (tile === 8) {
                         ctx.font = '28px Arial';
                         ctx.textAlign = 'center';
                         ctx.textBaseline = 'middle';
-                        ctx.fillText('👹', x + 20, y + 22);
-                    } else if (tile === 8) {
-                        ctx.font = '26px Arial';
-                        ctx.textAlign = 'center';
-                        ctx.textBaseline = 'middle';
-                        ctx.fillText('💣', x + 20, y + 22);
+                        ctx.fillText('💣', x + 22, y + 24);
                     } else if (tile === 10) {
                         let wave = Math.sin(animTick + c) * 3;
                         ctx.fillStyle = 'rgba(0, 180, 216, 0.85)';
                         ctx.fillRect(x, y + 3 + wave, TILE_SIZE, TILE_SIZE - 3 - wave);
                         ctx.fillStyle = '#90e0ef';
-                        ctx.fillRect(x + 5, y + 6 + wave, 12, 3);
+                        ctx.fillRect(x + 6, y + 6 + wave, 14, 3);
                     }
                 }
             }
@@ -900,70 +900,113 @@
                 p.life -= 0.05;
                 ctx.globalAlpha = Math.max(0, p.life);
                 ctx.fillStyle = p.color;
-                ctx.fillRect(p.x - camX * TILE_SIZE, p.y - camY * TILE_SIZE, 4, 4);
+                ctx.fillRect(p.x - camX, p.y - camY, 4, 4);
                 if (p.life <= 0) particles.splice(i, 1);
             }
             ctx.globalAlpha = 1;
 
             if (isDarkLevel) {
-                let px = (player.x - camX) * TILE_SIZE + 20;
-                let py = (player.y - camY) * TILE_SIZE + 20;
-                let darkGrad = ctx.createRadialGradient(px, py, 50, px, py, 160);
+                let px = player.x * TILE_SIZE - camX + 22;
+                let py = player.y * TILE_SIZE - camY + 22;
+                let darkGrad = ctx.createRadialGradient(px, py, 60, px, py, 190);
                 darkGrad.addColorStop(0, 'rgba(0,0,0,0)');
                 darkGrad.addColorStop(1, 'rgba(5,5,12,0.96)');
                 ctx.fillStyle = darkGrad;
                 ctx.fillRect(0, 0, canvas.width, canvas.height);
             }
 
-            drawMinimap();
+            if (showMinimap) drawFixedMinimap();
 
             ctx.restore();
             if (!isPaused) renderLoopId = requestAnimationFrame(renderLoop);
         }
+        function drawFixedMinimap() {
+            const mw = 160;
+            const mh = 120;
+            const mx = 14;
+            const my = canvas.height - mh - 14;
+            const cellW = mw / MAP_COLS;
+            const cellH = mh / MAP_ROWS;
 
-        function drawMinimap() {
-            const scale = 2;
-            const mw = MAP_COLS * scale;
-            const mh = MAP_ROWS * scale;
-            const mx = canvas.width - mw - 10;
-            const my = 10;
-
-            ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
-            ctx.fillRect(mx - 2, my - 2, mw + 4, mh + 4);
+            ctx.fillStyle = 'rgba(10, 12, 24, 0.88)';
+            ctx.strokeStyle = '#00f5d4';
+            ctx.lineWidth = 2;
+            ctx.fillRect(mx - 3, my - 3, mw + 6, mh + 6);
+            ctx.strokeRect(mx - 3, my - 3, mw + 6, mh + 6);
 
             for (let r = 0; r < MAP_ROWS; r++) {
                 for (let c = 0; c < MAP_COLS; c++) {
                     let t = map[r][c];
-                    if (t === 4) { ctx.fillStyle = '#00f5d4'; ctx.fillRect(mx + c*scale, my + r*scale, scale, scale); }
-                    else if (t === 5) { ctx.fillStyle = '#fee440'; ctx.fillRect(mx + c*scale, my + r*scale, scale+1, scale+1); }
-                    else if (t === 6) { ctx.fillStyle = exitOpen ? '#10b981' : '#ff4d6d'; ctx.fillRect(mx + c*scale, my + r*scale, scale+1, scale+1); }
-                    else if (t === 10) { ctx.fillStyle = '#00b4d8'; ctx.fillRect(mx + c*scale, my + r*scale, scale, scale); }
+                    if (t === 4) { ctx.fillStyle = '#00f5d4'; ctx.fillRect(mx + c*cellW, my + r*cellH, Math.max(2, cellW), Math.max(2, cellH)); }
+                    else if (t === 5) { ctx.fillStyle = '#fee440'; ctx.fillRect(mx + c*cellW - 1, my + r*cellH - 1, Math.max(4, cellW+2), Math.max(4, cellH+2)); }
+                    else if (t === 6) { ctx.fillStyle = exitOpen ? '#10b981' : '#ff4d6d'; ctx.fillRect(mx + c*cellW - 1, my + r*cellH - 1, Math.max(4, cellW+2), Math.max(4, cellH+2)); }
+                    else if (t === 10) { ctx.fillStyle = '#00b4d8'; ctx.fillRect(mx + c*cellW, my + r*cellH, Math.max(2, cellW), Math.max(2, cellH)); }
                 }
             }
         }
+
+        // دعم التحرك المستمر بالسحب (Touch للموبايل + Mouse للكمبيوتر)
+        let isDragging = false;
+        let dragStartX = 0, dragStartY = 0;
+        const DRAG_STEP = 28;
+
+        function handleDragMove(clientX, clientY) {
+            if (!isDragging || isPaused) return;
+            let dx = clientX - dragStartX;
+            let dy = clientY - dragStartY;
+
+            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) >= DRAG_STEP) {
+                movePlayer(dx > 0 ? 1 : -1, 0);
+                dragStartX = clientX;
+                dragStartY = clientY;
+            } else if (Math.abs(dy) >= DRAG_STEP) {
+                movePlayer(0, dy > 0 ? 1 : -1);
+                dragStartX = clientX;
+                dragStartY = clientY;
+            }
+        }
+
+        canvas.addEventListener('touchstart', e => {
+            isDragging = true;
+            dragStartX = e.touches[0].clientX;
+            dragStartY = e.touches[0].clientY;
+        });
+        canvas.addEventListener('touchmove', e => {
+            handleDragMove(e.touches[0].clientX, e.touches[0].clientY);
+        });
+        canvas.addEventListener('touchend', () => { isDragging = false; });
+
+        canvas.addEventListener('mousedown', e => {
+            isDragging = true;
+            dragStartX = e.clientX;
+            dragStartY = e.clientY;
+        });
+        window.addEventListener('mousemove', e => {
+            handleDragMove(e.clientX, e.clientY);
+        });
+        window.addEventListener('mouseup', e => {
+            if (isDragging && Math.hypot(e.clientX - dragStartX, e.clientY - dragStartY) < 10 && !isPaused) {
+                let playerScreenX = player.x * TILE_SIZE - camX + TILE_SIZE / 2;
+                let playerScreenY = player.y * TILE_SIZE - camY + TILE_SIZE / 2;
+                let diffX = e.clientX - playerScreenX;
+                let diffY = e.clientY - playerScreenY;
+                if (Math.abs(diffX) > Math.abs(diffY)) movePlayer(diffX > 0 ? 1 : -1, 0);
+                else movePlayer(0, diffY > 0 ? 1 : -1);
+            }
+            isDragging = false;
+        });
 
         window.addEventListener('keydown', (e) => {
             if (e.key === 'ArrowUp' || e.key === 'w') movePlayer(0, -1);
             if (e.key === 'ArrowDown' || e.key === 's') movePlayer(0, 1);
             if (e.key === 'ArrowLeft' || e.key === 'a') movePlayer(-1, 0);
             if (e.key === 'ArrowRight' || e.key === 'd') movePlayer(1, 0);
-        });
-
-        let touchStartX = 0, touchStartY = 0;
-        canvas.addEventListener('touchstart', e => {
-            touchStartX = e.touches[0].clientX;
-            touchStartY = e.touches[0].clientY;
-        });
-        canvas.addEventListener('touchend', e => {
-            let dx = e.changedTouches[0].clientX - touchStartX;
-            let dy = e.changedTouches[0].clientY - touchStartY;
-            if (Math.abs(dx) > Math.abs(dy) && Math.abs(dx) > 20) movePlayer(dx > 0 ? 1 : -1, 0);
-            else if (Math.abs(dy) > 20) movePlayer(0, dy > 0 ? 1 : -1);
+            if (e.key === 'm' || e.key === 'M') toggleMinimap();
         });
 
         function saveHighScore(name, newScore) {
             if (newScore <= 0) return;
-            let board = JSON.parse(localStorage.getItem('diamondMegaBoard')) || [];
+            let board = JSON.parse(localStorage.getItem('diamondFullBoard')) || [];
             let existing = board.find(item => item.name === name);
             if (existing) {
                 if (newScore > existing.score) existing.score = newScore;
@@ -972,11 +1015,11 @@
             }
             board.sort((a, b) => b.score - a.score);
             board = board.slice(0, 5);
-            localStorage.setItem('diamondMegaBoard', JSON.stringify(board));
+            localStorage.setItem('diamondFullBoard', JSON.stringify(board));
         }
 
         function openLeaderboard() {
-            let board = JSON.parse(localStorage.getItem('diamondMegaBoard')) || [];
+            let board = JSON.parse(localStorage.getItem('diamondFullBoard')) || [];
             const list = document.getElementById('high-scores-list');
             if (board.length === 0) {
                 list.innerHTML = '<p style="color:#aaa;">لا يوجد أبطال مسجلون بعد.. كن الأول! 🏆</p>';
