@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>صائد الماس - 10 مراحل</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            background: radial-gradient(circle at center, #1a1a2e 0%, #0d0d17 100%);
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            min-height: 100vh;
+            margin: 0;
+            padding: 10px;
+            overflow: hidden;
+            touch-action: none;
+        }
+        #header {
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(30, 30, 54, 0.9);
+            padding: 10px 15px;
+            border-radius: 14px;
+            border: 2px solid #3d3d6b;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
+            font-size: 14px;
+            font-weight: bold;
+            gap: 5px;
+        }
+        .stat-box {
+            background: #12121f;
+            padding: 5px 9px;
+            border-radius: 8px;
+            border: 1px solid #4a4a82;
+        }
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            max-width: 600px;
+            display: flex;
+            justify-content: center;
+            margin: 12px 0;
+        }
+        canvas {
+            width: 100%;
+            height: auto;
+            border: 4px solid #f77f00;
+            border-radius: 12px;
+            background-color: #08080c;
+            box-shadow: 0 0 30px rgba(247, 127, 0, 0.25);
+            touch-action: none;
+        }
+        #overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(13, 13, 23, 0.94);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            border-radius: 12px;
+            text-align: center;
+            padding: 20px;
+            z-index: 10;
+        }
+        #overlay h2 { margin: 0 0 10px; color: #fcbf49; font-size: 28px; text-shadow: 0 2px 10px rgba(252, 191, 73, 0.4); }
+        #overlay p { margin: 0 0 20px; color: #ddd; font-size: 15px; line-height: 1.5; }
+        .btn {
+            padding: 12px 32px;
+            font-size: 18px;
+            background: linear-gradient(45deg, #f77f00, #fcbf49);
+            color: #12121f;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            font-weight: 900;
+            box-shadow: 0 4px 15px rgba(247, 127, 0, 0.4);
+        }
+        .btn:active { transform: scale(0.96); }
+        #toolbar {
+            display: flex;
+            width: 100%;
+            max-width: 600px;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+        }
+        .small-btn {
+            flex: 1;
+            padding: 10px 15px;
+            background: #252542;
+            color: #fff;
+            border: 1px solid #4a4a7a;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .small-btn:active { background: #f77f00; color: #000; }
+        #hint {
+            color: #a2a8d3;
+            font-size: 13px;
+            margin: 8px 0;
+            text-align: center;
+        }
+        #leaderboard {
+            width: 100%;
+            max-width: 600px;
+            background: rgba(30, 30, 54, 0.9);
+            padding: 10px 15px;
+            border-radius: 12px;
+            border: 1px solid #3d3d6b;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+        #leaderboard h3 { margin: 0 0 8px; color: #00f5d4; font-size: 15px; }
+        #high-scores-list { margin: 0; padding-right: 20px; color: #ddd; }
+    </style>
+</head>
+<body>
+
+    <div id="header">
+        <div class="stat-box">🗺️ مرحلة: <span id="level">1</span>/10</div>
+        <div class="stat-box">💎 <span id="gems">0</span>/<span id="total-gems">0</span></div>
+        <div class="stat-box">❤️ <span id="lives">3</span></div>
+        <div class="stat-box">⏱️ <span id="timer">90</span>ث</div>
+        <div class="stat-box">🏆 <span id="score">0</span></div>
+    </div>
+
+    <div id="canvas-container">
+        <canvas id="gameCanvas" width="600" height="440"></canvas>
+        <div id="overlay">
+            <h2 id="overlay-title">صائد الماس 💎</h2>
+            <p id="overlay-msg">10 مراحل متدرجة الصعوبة!<br>اجمع الماسات، احذر الصخور، واسحق الوحوش بالصخور لتكسب نقاطاً إضافية!</p>
+            <button class="btn" id="start-btn" onclick="startGame()">ابدأ المغامرة ▶️</button>
+        </div>
+    </div>
+
+    <div id="toolbar">
+        <button class="small-btn" onclick="restartLevel()">إعادة المرحلة 🔄</button>
+        <button class="small-btn" id="sound-btn" onclick="toggleSound()">الصوت: يعمل 🔊</button>
+    </div>
+
+    <div id="hint">📱 اسحب بإصبعك للتحرك | 👾 أسقط الصخور على الوحوش لقتلها (+500 نقطة)</div>
+
+    <div id="leaderboard">
+        <h3>🏅 أفضل النتائج المسجلة:</h3>
+        <ol id="high-scores-list"></ol>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const TILE_SIZE = 40;
+        const COLS = 15;
+        const ROWS = 11;
+
+        let soundEnabled = true;
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'dig') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(120, now);
+                osc.frequency.exponentialRampToValueAtTime(50, now + 0.08);
+                gain.gain.setValueAtTime(0.15, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.08);
+                osc.start(now); osc.stop(now + 0.08);
+            } else if (type === 'gem') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, now);
+                osc.frequency.exponentialRampToValueAtTime(1200, now + 0.15);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.15);
+                osc.start(now); osc.stop(now + 0.15);
+            } else if (type === 'rock') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(80, now);
+                osc.frequency.exponentialRampToValueAtTime(30, now + 0.12);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.12);
+                osc.start(now); osc.stop(now + 0.12);
+            } else if (type === 'crush') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(300, now);
+                osc.frequency.exponentialRampToValueAtTime(800, now + 0.25);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.25);
+                osc.start(now); osc.stop(now + 0.25);
+            } else if (type === 'win') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.setValueAtTime(600, now + 0.1);
+                osc.frequency.setValueAtTime(800, now + 0.2);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                osc.start(now); osc.stop(now + 0.4);
+            } else if (type === 'lose') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 0.4);
+                gain.gain.setValueAtTime(0.25, now);
+                gain.gain.linearRampToValueAtTime(0, now + 0.4);
+                osc.start(now); osc.stop(now + 0.4);
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-btn').innerText = soundEnabled ? 'الصوت: يعمل 🔊' : 'الصوت: صامت 🔇';
+        }
+        const levels = [
+            // المرحلة 1
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 2
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 3
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 4
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 5
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 6
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 7
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 8
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 9
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ],
+            // المرحلة 10
+            [,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+ ,
+                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
+            ]
+        ];
+
+        const levelTimes =;
+
+        let currentLevel = 0;
+        let map = [];
+        let player = { x: 1, y: 1, dirX: 1, dirY: 0 };
+        let enemies = [];
+        let gemsCollected = 0;
+        let totalGems = 0;
+        let score = 0;
+        let lives = 3;
+        let timeLeft = 90;
+        let isPaused = true;
+        let fallingObjects = new Set();
+        let particles = [];
+        let animFrame = 0;
+        let physicsInterval, enemyInterval, timerInterval, renderLoopId;
+
+        function spawnParticles(gridX, gridY, color, count) {
+            let cx = gridX * TILE_SIZE + TILE_SIZE / 2;
+            let cy = gridY * TILE_SIZE + TILE_SIZE / 2;
+            for (let i = 0; i < count; i++) {
+                particles.push({
+                    x: cx,
+                    y: cy,
+                    vx: (Math.random() - 0.5) * 6,
+                    vy: (Math.random() - 0.5) * 6 - 1,
+                    life: 1.0,
+                    color: color,
+                    size: Math.random() * 4 + 2
+                });
+            }
+        }
+
+        function startGame() {
+            document.getElementById('overlay').style.display = 'none';
+            if (lives <= 0 || currentLevel >= levels.length) {
+                currentLevel = 0;
+                score = 0;
+                lives = 3;
+            }
+            loadLevel(currentLevel);
+        }
+
+        function loadLevel(lvlIndex) {
+            map = levels[lvlIndex].map(row => [...row]);
+            gemsCollected = 0;
+            totalGems = 0;
+            timeLeft = levelTimes[lvlIndex] || 100;
+            fallingObjects.clear();
+            particles = [];
+            enemies = [];
+            isPaused = false;
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    if (map[r][c] === 5) player = { x: c, y: r, dirX: 1, dirY: 0 };
+                    if (map[r][c] === 4) totalGems++;
+                    if (map[r][c] === 7) {
+                        enemies.push({ x: c, y: r, dx: 1, dy: 0 });
+                    }
+                }
+            }
+            updateUI();
+            startLoops();
+        }
+
+        function restartLevel() {
+            if (isPaused) return;
+            loseLife("أعدت المرحلة!");
+        }
+
+        function startLoops() {
+            clearInterval(physicsInterval);
+            clearInterval(enemyInterval);
+            clearInterval(timerInterval);
+            cancelAnimationFrame(renderLoopId);
+
+            physicsInterval = setInterval(updatePhysics, 240);
+            enemyInterval = setInterval(updateEnemies, 380);
+            timerInterval = setInterval(() => {
+                if (isPaused) return;
+                timeLeft--;
+                updateUI();
+                if (timeLeft <= 0) {
+                    loseLife("انتهى الوقت!");
+                }
+            }, 1000);
+
+            function renderLoop() {
+                animFrame++;
+                draw();
+                renderLoopId = requestAnimationFrame(renderLoop);
+            }
+            renderLoop();
+        }
+
+        function updateUI() {
+            document.getElementById('level').innerText = currentLevel + 1;
+            document.getElementById('gems').innerText = gemsCollected;
+            document.getElementById('total-gems').innerText = totalGems;
+            document.getElementById('lives').innerText = lives;
+            document.getElementById('timer').innerText = timeLeft;
+            document.getElementById('score').innerText = score;
+        }
+        function drawDirt(x, y, r, c) {
+            ctx.fillStyle = '#6f4518';
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#583101';
+            let seed = (r * 7 + c * 13) % 5;
+            ctx.fillRect(x + 5 + seed * 2, y + 6, 6, 5);
+            ctx.fillRect(x + 24 - seed, y + 22, 7, 6);
+            ctx.fillStyle = '#8b5e34';
+            ctx.fillRect(x + 14, y + 14 + seed, 5, 4);
+            ctx.fillRect(x + 6, y + 28, 4, 4);
+        }
+
+        function drawWall(x, y) {
+            ctx.fillStyle = '#33354d';
+            ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+            ctx.fillStyle = '#4a4e69';
+            ctx.fillRect(x + 2, y + 2, 17, 17);
+            ctx.fillRect(x + 21, y + 2, 17, 17);
+            ctx.fillRect(x + 2, y + 21, 10, 17);
+            ctx.fillRect(x + 14, y + 21, 24, 17);
+            ctx.fillStyle = '#6c7293';
+            ctx.fillRect(x + 2, y + 2, 17, 2);
+            ctx.fillRect(x + 21, y + 2, 17, 2);
+        }
+
+        function drawRock(x, y) {
+            let cx = x + TILE_SIZE / 2;
+            let cy = y + TILE_SIZE / 2;
+            let grad = ctx.createRadialGradient(cx - 5, cy - 5, 3, cx, cy, 18);
+            grad.addColorStop(0, '#adb5bd');
+            grad.addColorStop(0.6, '#6c757d');
+            grad.addColorStop(1, '#343a40');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(cx, cy, 17, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#212529';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(cx - 6, cy + 2);
+            ctx.lineTo(cx - 1, cy + 7);
+            ctx.lineTo(cx + 5, cy + 4);
+            ctx.stroke();
+        }
+
+        function drawGem(x, y, r, c) {
+            let cx = x + TILE_SIZE / 2;
+            let cy = y + TILE_SIZE / 2;
+            let pulse = Math.sin(animFrame * 0.1 + r + c) * 1.5;
+
+            ctx.shadowColor = '#00f5d4';
+            ctx.shadowBlur = 10;
+
+            ctx.fillStyle = '#00bbf9';
+            ctx.beginPath();
+            ctx.moveTo(cx, y + 5 - pulse);
+            ctx.lineTo(x + TILE_SIZE - 6 + pulse, cy);
+            ctx.lineTo(cx, y + TILE_SIZE - 5 + pulse);
+            ctx.lineTo(x + 6 - pulse, cy);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.fillStyle = '#00f5d4';
+            ctx.beginPath();
+            ctx.moveTo(cx, y + 10);
+            ctx.lineTo(x + TILE_SIZE - 11, cy);
+            ctx.lineTo(cx, y + TILE_SIZE - 10);
+            ctx.lineTo(x + 11, cy);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+
+            if ((animFrame + r * 5 + c * 3) % 40 < 12) {
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(cx - 2, y + 9, 4, 4);
+            }
+        }
+
+        function drawEnemy(x, y) {
+            let cx = x + TILE_SIZE / 2;
+            let cy = y + TILE_SIZE / 2;
+            let wobble = Math.sin(animFrame * 0.25) * 2;
+
+            ctx.shadowColor = '#ff0055';
+            ctx.shadowBlur = 8;
+
+            ctx.fillStyle = '#e63946';
+            ctx.beginPath();
+            ctx.arc(cx, cy - 2 + wobble, 14, Math.PI, 0);
+            ctx.lineTo(cx + 14, cy + 14);
+            ctx.lineTo(cx + 7, cy + 10);
+            ctx.lineTo(cx, cy + 14);
+            ctx.lineTo(cx - 7, cy + 10);
+            ctx.lineTo(cx - 14, cy + 14);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = '#fff';
+            ctx.beginPath();
+            ctx.arc(cx - 5, cy - 2 + wobble, 3.5, 0, Math.PI * 2);
+            ctx.arc(cx + 5, cy - 2 + wobble, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#000';
+            ctx.beginPath();
+            ctx.arc(cx - 5, cy - 2 + wobble, 1.5, 0, Math.PI * 2);
+            ctx.arc(cx + 5, cy - 2 + wobble, 1.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+
+        function drawPlayer(x, y) {
+            let cx = x + TILE_SIZE / 2;
+            let cy = y + TILE_SIZE / 2;
+
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 243, 176, 0.16)';
+            ctx.beginPath();
+            ctx.moveTo(cx, cy - 6);
+            if (player.dirX !== 0) {
+                ctx.lineTo(cx + player.dirX * 55, cy - 28);
+                ctx.lineTo(cx + player.dirX * 55, cy + 18);
+            } else {
+                let dy = player.dirY || 1;
+                ctx.lineTo(cx - 24, cy + dy * 55);
+                ctx.lineTo(cx + 24, cy + dy * 55);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = '#277da1';
+            ctx.beginPath();
+            ctx.roundRect(cx - 11, cy + 2, 22, 14, 5);
+            ctx.fill();
+
+            ctx.fillStyle = '#ffcdb2';
+            ctx.beginPath();
+            ctx.arc(cx, cy - 2, 11, 0, Math.PI * 2);
+            ctx.fill();
+
+            let eyeOffset = player.dirX * 3;
+            ctx.fillStyle = '#111';
+            ctx.beginPath();
+            ctx.arc(cx - 3 + eyeOffset, cy - 2, 2, 0, Math.PI * 2);
+            ctx.arc(cx + 4 + eyeOffset, cy - 2, 2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fcbf49';
+            ctx.beginPath();
+            ctx.arc(cx, cy - 6, 12, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(cx - 14, cy - 7, 28, 3);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#fff';
+            ctx.shadowBlur = 8;
+            ctx.fillRect(cx - 3 + eyeOffset, cy - 13, 6, 5);
+            ctx.shadowBlur = 0;
+        }
+
+        function drawExit(x, y) {
+            let isOpen = gemsCollected >= totalGems;
+            ctx.fillStyle = isOpen ? '#118ab2' : '#2b2d42';
+            ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+
+            ctx.strokeStyle = isOpen ? '#06d6a0' : '#6c757d';
+            ctx.lineWidth = 3;
+            ctx.strokeRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
+
+            if (isOpen) {
+                ctx.fillStyle = '#06d6a0';
+                ctx.fillRect(x + 10, y + 8, TILE_SIZE - 20, TILE_SIZE - 14);
+            } else {
+                ctx.fillStyle = '#ef476f';
+                ctx.beginPath();
+                ctx.arc(x + TILE_SIZE/2, y + TILE_SIZE/2, 5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            for (let r = 0; r < ROWS; r++) {
+                for (let c = 0; c < COLS; c++) {
+                    let x = c * TILE_SIZE;
+                    let y = r * TILE_SIZE;
+                    let tile = map[r][c];
+
+                    if (tile === 1) drawDirt(x, y, r, c);
+                    else if (tile === 2) drawWall(x, y);
+                    else if (tile === 3) drawRock(x, y);
+                    else if (tile === 4) drawGem(x, y, r, c);
+                    else if (tile === 5) drawPlayer(x, y);
+                    else if (tile === 6) drawExit(x, y);
+                    else if (tile === 7) drawEnemy(x, y);
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.life -= 0.05;
+                if (p.life <= 0) {
+                    particles.splice(i, 1);
+                } else {
+                    ctx.globalAlpha = p.life;
+                    ctx.fillStyle = p.color;
+                    ctx.fillRect(p.x, p.y, p.size, p.size);
+                    ctx.globalAlpha = 1.0;
+                }
+            }
+        }
+        function movePlayer(dx, dy) {
+            if (isPaused) return;
+            if (dx !== 0) { player.dirX = dx; player.dirY = 0; }
+            if (dy !== 0) { player.dirY = dy; player.dirX = 0; }
+
+            let newX = player.x + dx;
+            let newY = player.y + dy;
+            let target = map[newY][newX];
+
+            if (target === 2) return;
+
+            if (target === 7) {
+                loseLife("اصطدمت بوحش الكهف!");
+                return;
+            }
+
+            if (target === 3 && dy === 0) {
+                let beyondX = newX + dx;
+                if (map[newY][beyondX] === 0) {
+                    map[newY][beyondX] = 3;
+                    map[newY][newX] = 0;
+                    playSound('rock');
+                } else {
+                    return;
+                }
+            } else if (target === 3) {
+                return;
+            }
+
+            if (target === 1) {
+                playSound('dig');
+                spawnParticles(newX, newY, '#8b5e34', 8);
+            }
+
+            if (target === 4) {
+                gemsCollected++;
+                score += 100;
+                playSound('gem');
+                spawnParticles(newX, newY, '#00f5d4', 14);
+                updateUI();
+            }
+
+            if (target === 6) {
+                if (gemsCollected >= totalGems) {
+                    levelComplete();
+                    return;
+                } else {
+                    return;
+                }
+            }
+
+            map[player.y][player.x] = 0;
+            player.x = newX;
+            player.y = newY;
+            map[player.y][player.x] = 5;
+        }
+
+        function updateEnemies() {
+            if (isPaused) return;
+            const dirs = [[1,0], [-1,0], [0,1], [0,-1]];
+
+            for (let i = 0; i < enemies.length; i++) {
+                let en = enemies[i];
+                if (map[en.y][en.x] !== 7) continue;
+
+                let validMoves = [];
+                for (let [dx, dy] of dirs) {
+                    let nx = en.x + dx;
+                    let ny = en.y + dy;
+                    let cell = map[ny][nx];
+                    if (cell === 0 || cell === 5) {
+                        validMoves.push({ dx, dy, nx, ny, isPlayer: cell === 5 });
+                    }
+                }
+
+                if (validMoves.length > 0) {
+                    let move = validMoves.find(m => m.isPlayer);
+                    if (!move) {
+                        let sameDir = validMoves.find(m => m.dx === en.dx && m.dy === en.dy);
+                        move = (sameDir && Math.random() < 0.7) ? sameDir : validMoves[Math.floor(Math.random() * validMoves.length)];
+                    }
+
+                    map[en.y][en.x] = 0;
+                    en.x = move.nx;
+                    en.y = move.ny;
+                    en.dx = move.dx;
+                    en.dy = move.dy;
+
+                    if (move.isPlayer) {
+                        map[en.y][en.x] = 7;
+                        loseLife("أمسك بك وحش الكهف!");
+                        return;
+                    }
+                    map[en.y][en.x] = 7;
+                }
+            }
+        }
+
+        function updatePhysics() {
+            if (isPaused) return;
+            let nextFalling = new Set();
+            let rockHit = false;
+
+            for (let r = ROWS - 2; r >= 1; r--) {
+                for (let c = 1; c < COLS - 1; c++) {
+                    let item = map[r][c];
+                    if (item === 3 || item === 4) {
+                        let key = `${r},${c}`;
+                        let below = map[r + 1][c];
+
+                        if (below === 0) {
+                            map[r + 1][c] = item;
+                            map[r][c] = 0;
+                            nextFalling.add(`${r + 1},${c}`);
+                            if (map[r + 2] && map[r + 2][c] !== 0) rockHit = true;
+                        } else if (below === 5 && fallingObjects.has(key)) {
+                            map[r + 1][c] = item;
+                            map[r][c] = 0;
+                            spawnParticles(c, r + 1, '#adb5bd', 15);
+                            loseLife("سقطت عليك صخرة!");
+                            return;
+                        } else if (below === 7 && fallingObjects.has(key)) {
+                            map[r + 1][c] = item;
+                            map[r][c] = 0;
+                            enemies = enemies.filter(e => !(e.x === c && e.y === r + 1));
+                            score += 500;
+                            updateUI();
+                            playSound('crush');
+                            spawnParticles(c, r + 1, '#e63946', 20);
+                        } else if (below === 3 || below === 4) {
+                            if (map[r][c - 1] === 0 && map[r + 1][c - 1] === 0) {
+                                map[r][c - 1] = item;
+                                map[r][c] = 0;
+                                nextFalling.add(`${r},${c - 1}`);
+                            } else if (map[r][c + 1] === 0 && map[r + 1][c + 1] === 0) {
+                                map[r][c + 1] = item;
+                                map[r][c] = 0;
+                                nextFalling.add(`${r},${c + 1}`);
+                            }
+                        }
+                    }
+                }
+            }
+            if (rockHit) playSound('rock');
+            fallingObjects = nextFalling;
+        }
+        function loseLife(reason) {
+            isPaused = true;
+            clearInterval(physicsInterval);
+            clearInterval(enemyInterval);
+            clearInterval(timerInterval);
+            playSound('lose');
+            lives--;
+            updateUI();
+
+            const overlay = document.getElementById('overlay');
+            const title = document.getElementById('overlay-title');
+            const msg = document.getElementById('overlay-msg');
+            const btn = document.getElementById('start-btn');
+
+            if (lives > 0) {
+                title.innerText = "حاول مرة أخرى! 💥";
+                msg.innerText = `${reason} تبقى لديك ${lives} محاولات.`;
+                btn.innerText = "استمرار 🔄";
+                btn.onclick = () => {
+                    overlay.style.display = 'none';
+                    loadLevel(currentLevel);
+                };
+            } else {
+                saveHighScore(score);
+                title.innerText = "انتهت اللعبة! ☠️";
+                msg.innerText = `وصلت إلى المرحلة ${currentLevel + 1} | نتيجتك: ${score} نقطة.`;
+                btn.innerText = "العب من جديد 🎮";
+                btn.onclick = startGame;
+            }
+            overlay.style.display = 'flex';
+        }
+
+        function levelComplete() {
+            isPaused = true;
+            clearInterval(physicsInterval);
+            clearInterval(enemyInterval);
+            clearInterval(timerInterval);
+            playSound('win');
+            score += timeLeft * 10;
+            updateUI();
+
+            currentLevel++;
+            const overlay = document.getElementById('overlay');
+            const title = document.getElementById('overlay-title');
+            const msg = document.getElementById('overlay-msg');
+            const btn = document.getElementById('start-btn');
+
+            if (currentLevel < levels.length) {
+                title.innerText = `أحسنت! أنهيت المرحلة ${currentLevel} 🎉`;
+                msg.innerText = `مكافأة الوقت المتبقي: +${timeLeft * 10} نقطة.\nاستعد للمرحلة ${currentLevel + 1}!`;
+                btn.innerText = "المرحلة التالية ⏭️";
+                btn.onclick = () => {
+                    overlay.style.display = 'none';
+                    loadLevel(currentLevel);
+                };
+            } else {
+                saveHighScore(score);
+                title.innerText = "أسطورة الكهوف! 🏆";
+                msg.innerText = `مبروك! أنهيت جميع المراحل الـ 10 بنجاح!\nمجموع نقاطك النهائي: ${score}`;
+                btn.innerText = "العب مرة أخرى 🔄";
+                btn.onclick = startGame;
+            }
+            overlay.style.display = 'flex';
+        }
+
+        function saveHighScore(newScore) {
+            if (newScore <= 0) return;
+            let scores = JSON.parse(localStorage.getItem('gemDiggerScores')) || [];
+            scores.push({ score: newScore, date: new Date().toLocaleDateString('ar-EG') });
+            scores.sort((a, b) => b.score - a.score);
+            scores = scores.slice(0, 5);
+            localStorage.setItem('gemDiggerScores', JSON.stringify(scores));
+            renderHighScores();
+        }
+
+        function renderHighScores() {
+            const list = document.getElementById('high-scores-list');
+            const scores = JSON.parse(localStorage.getItem('gemDiggerScores')) || [];
+            if (scores.length === 0) {
+                list.innerHTML = '<li>لا توجد نتائج مسجلة بعد. كن الأول!</li>';
+                return;
+            }
+            list.innerHTML = scores.map(s => `<li><strong>${s.score} نقطة</strong> - (${s.date})</li>`).join('');
+        }
+
+        let touchStartX = 0;
+        let touchStartY = 0;
+        const SWIPE_THRESHOLD = 22;
+
+        document.addEventListener('touchstart', (e) => {
+            if (e.target.tagName === 'BUTTON') return;
+            touchStartX = e.touches[0].clientX;
+            touchStartY = e.touches[0].clientY;
+        }, { passive: false });
+
+        document.addEventListener('touchmove', (e) => {
+            if (isPaused || e.target.tagName === 'BUTTON') return;
+            e.preventDefault();
+
+            let touchX = e.touches[0].clientX;
+            let touchY = e.touches[0].clientY;
+            let dx = touchX - touchStartX;
+            let dy = touchY - touchStartY;
+
+            if (Math.abs(dx) > SWIPE_THRESHOLD || Math.abs(dy) > SWIPE_THRESHOLD) {
+                if (Math.abs(dx) > Math.abs(dy)) {
+                    movePlayer(dx > 0 ? 1 : -1, 0);
+                } else {
+                    movePlayer(0, dy > 0 ? 1 : -1);
+                }
+                touchStartX = touchX;
+                touchStartY = touchY;
+            }
+        }, { passive: false });
+
+        window.addEventListener('keydown', (e) => {
+            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+                e.preventDefault();
+            }
+            if (e.key === 'ArrowUp') movePlayer(0, -1);
+            if (e.key === 'ArrowDown') movePlayer(0, 1);
+            if (e.key === 'ArrowLeft') movePlayer(-1, 0);
+            if (e.key === 'ArrowRight') movePlayer(1, 0);
+        });
+
+        renderHighScores();
+        draw();
+    </script>
+</body>
+</html>
