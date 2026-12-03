@@ -1,4 +1,4 @@
-<!-- ================= [ الجزء 1 من 14 ] ================= -->
+<!-- ================= [ الجزء 1 من 16 ] ================= -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -46,7 +46,7 @@
             text-align: center;
             box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
         }
-<!-- ================= [ الجزء 2 من 14 ] ================= -->
+<!-- ================= [ الجزء 2 من 16 ] ================= -->
         h1, h2 {
             margin: 0 0 10px;
             background: linear-gradient(45deg, #00f5d4, #fee440);
@@ -112,7 +112,7 @@
             transition: 0.2s;
         }
         .mode-box:hover { border-color: #00f5d4; transform: translateY(-2px); }
-<!-- ================= [ الجزء 3 من 14 ] ================= -->
+<!-- ================= [ الجزء 3 من 16 ] ================= -->
         .char-card {
             display: flex;
             align-items: center;
@@ -197,7 +197,7 @@
         .rank-1 { border: 1px solid #fee440; background: rgba(254, 228, 64, 0.18); font-weight: 900; }
     </style>
 </head>
-<!-- ================= [ الجزء 4 من 14 ] ================= -->
+<!-- ================= [ الجزء 4 من 16 ] ================= -->
 <body>
 
     <div id="auth-screen" class="screen active">
@@ -205,7 +205,7 @@
             <h1>صائد الماس أونلاين 💎</h1>
             <p style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">اكتب اسم مستخدم بالإنجليزية (مثل: ahmed) وكلمة مرور</p>
             <input type="text" id="auth-username" class="input-field" placeholder="اسم المستخدم (إنجليزي بدون مسافات)">
-            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (6 أحرف أو أرقام)">
+            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (4 أحرف أو أرقام)">
             <p id="auth-error" style="color:#ff4d6d; font-size:12px; margin:6px 0; font-weight:bold;"></p>
             <button class="btn" onclick="handleLogin()">تسجيل الدخول ▶️</button>
             <button class="btn btn-dark" onclick="handleRegister()">إنشاء حساب جديد ✨</button>
@@ -245,11 +245,11 @@
             <h2>⚔️ البحث عن خصم أونلاين</h2>
             <div style="font-size:42px; margin:15px 0;">🔍</div>
             <p id="match-status" style="color:#00f5d4; font-weight:bold;">جاري البحث عن لاعب متصل...</p>
-            <p id="match-timer" style="font-size:13px; color:#cbd5e1;">سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال 5 ثوانٍ</p>
+            <p id="match-timer" style="font-size:13px; color:#cbd5e1;">سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال 25 ثانية</p>
             <button class="btn btn-dark" onclick="cancelMatchmaking()">إلغاء البحث ❌</button>
         </div>
     </div>
-<!-- ================= [ الجزء 5 من 14 ] ================= -->
+<!-- ================= [ الجزء 5 من 16 ] ================= -->
     <div id="shop-screen" class="screen">
         <div class="glass-card" style="max-width:480px;">
             <div class="top-user-bar">
@@ -281,6 +281,7 @@
             </div>
             <div class="hud-group">
                 <button class="hud-btn" id="minimap-btn" onclick="toggleMinimap()">🗺️ الخريطة</button>
+                <button class="hud-btn" id="admin-skip-btn" style="display:none; background:#f72585;" onclick="adminSkipLevel()">⏭️ تخطي (Admin)</button>
                 <button class="hud-btn" id="sound-btn" onclick="toggleSound()">🔊</button>
                 <button class="hud-btn" style="background:#ef233c;" onclick="exitToMenu()">خروج ✖️</button>
             </div>
@@ -298,7 +299,6 @@
     </div>
     <script>
         // ================= [ الجزء 6 من 16 ] =================
-          <script>
         const SUPA_URL = "https://netlify.app";
         const SUPA_KEY = "sb_publishable_WYRy1K4FcueeQXONUonyjQ_bvqAvu8P";
         const SUPA_HEADERS = {
@@ -395,8 +395,7 @@
                 errEl.innerText = "خطأ: " + e.message;
             }
         }
-
-// ================= [ الجزء 7 من 16 ] =================
+        // ================= [ الجزء 7 من 16 ] =================
         function mapRowToUserData(row) {
             userData = {
                 username: row.username,
@@ -532,7 +531,7 @@
                     `).join('');
             } catch (e) { listEl.innerHTML = "<p style='color:#aaa;'>تعذر تحميل القائمة</p>"; }
         }
-// ================= [ الجزء 8 من 16 ] =================
+        // ================= [ الجزء 8 من 16 ] =================
         let gameMode = 'trip', roomId = null, isHost = false, isVsAI = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🤖" };
         let matchmakingTimeout = null, pvpSyncInterval = null;
@@ -658,8 +657,7 @@
                 body: JSON.stringify(payload)
             }).catch(()=>{});
         }
-
-<!-- ================= [ الجزء 9 من 14 ] ================= -->
+        // ================= [ الجزء 9 من 16 ] =================
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const TILE_SIZE = 44;
@@ -781,7 +779,7 @@
             }
             return grid;
         }
-<!-- ================= [ الجزء 10 من 14 ] ================= -->
+        // ================= [ الجزء 10 من 16 ] =================
         function initGameSession(lvl, seed) {
             clearIntervals();
             openScreen('game-screen');
@@ -809,6 +807,9 @@
             } else {
                 freezeBtn.style.display = 'none';
             }
+
+            const adminBtn = document.getElementById('admin-skip-btn');
+            if (adminBtn) adminBtn.style.display = isAdminUser() ? 'inline-block' : 'none';
 
             if (gameMode === 'pvp') {
                 document.getElementById('hud-mode').innerText = `⚔️ ضد ${rival.name}`;
@@ -854,6 +855,21 @@
                 }
             }, 1000);
             renderLoop();
+        }
+
+        async function adminSkipLevel() {
+            if (!isAdminUser() || isPaused) return;
+            if (gameMode === 'trip') {
+                if (currentLevel + 1 >= userData.tripLevel && userData.tripLevel < 10) {
+                    userData.tripLevel = currentLevel + 2;
+                }
+                await saveUserData();
+                if (currentLevel + 1 < 10) initGameSession(currentLevel + 1, Math.floor(Math.random() * 99999));
+                else exitToMenu();
+            } else if (gameMode === 'pvp') {
+                gemsCollected = Math.ceil(totalGems / 2) + 1;
+                finishPvPMatch();
+            }
         }
 
         function fireFreezeGun() {
@@ -914,7 +930,7 @@
                 }
             }
         }
-<!-- ================= [ الجزء 11 من 14 ] ================= -->
+        // ================= [ الجزء 11 من 16 ] =================
         function updateCamera() {
             let px = player.x * TILE_SIZE + TILE_SIZE / 2;
             let py = player.y * TILE_SIZE + TILE_SIZE / 2;
@@ -1008,7 +1024,7 @@
             updateHUD();
             syncPvPState();
         }
-<!-- ================= [ الجزء 12 من 14 ] ================= -->
+        // ================= [ الجزء 12 من 16 ] =================
         async function finishPvPMatch() {
             if (isPaused) return;
             isPaused = true;
@@ -1081,7 +1097,7 @@
                 map[w.r][w.c] = 10;
             }
         }
-// ================= [ الجزء 13 من 16 ] =================
+        // ================= [ الجزء 13 من 16 ] =================
         function renderLoop() {
             animTick += 0.1;
             ctx.save();
@@ -1125,7 +1141,7 @@
                     }
                 }
             }
-// ================= [ الجزء 14 من 16 ] =================
+        // ================= [ الجزء 14 من 16 ] =================
             if (gameMode === 'pvp') {
                 let rx = rival.x * TILE_SIZE - camX + 22, ry = rival.y * TILE_SIZE - camY + 24;
                 ctx.font = '30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1162,7 +1178,7 @@
             ctx.restore();
             if (!isPaused) renderLoopId = requestAnimationFrame(renderLoop);
         }
-// ================= [ الجزء 15 من 16 ] =================
+        // ================= [ الجزء 15 من 16 ] =================
         function drawFixedMinimap() {
             const mw = 150, mh = 110, mx = 14, my = canvas.height - mh - 14;
             const cw = mw / MAP_COLS, ch = mh / MAP_ROWS;
@@ -1205,7 +1221,7 @@
             clearInterval(aiInterval); clearInterval(pvpSyncInterval);
             cancelAnimationFrame(renderLoopId);
         }
-// ================= [ الجزء 16 من 16 ] =================
+        // ================= [ الجزء 16 من 16 ] =================
         let isDragging = false, dragStartX = 0, dragStartY = 0;
         function handleDrag(cx, cy) {
             if (!isDragging || isPaused) return;
