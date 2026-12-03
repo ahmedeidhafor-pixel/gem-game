@@ -196,7 +196,6 @@
 </head>
 <body>
 
-    <!-- 1. شاشة تسجيل الدخول وإنشاء الحساب -->
     <div id="auth-screen" class="screen active">
         <div class="glass-card">
             <h1>صائد الماس أونلاين 💎</h1>
@@ -209,7 +208,6 @@
         </div>
     </div>
 
-    <!-- 2. القائمة الرئيسية -->
     <div id="menu-screen" class="screen">
         <div class="glass-card">
             <div class="top-user-bar">
@@ -238,7 +236,6 @@
         </div>
     </div>
 
-    <!-- 3. شاشة البحث عن خصم أونلاين -->
     <div id="matchmaking-screen" class="screen">
         <div class="glass-card">
             <h2>⚔️ البحث عن خصم أونلاين</h2>
@@ -249,7 +246,6 @@
         </div>
     </div>
 
-    <!-- 4. شاشة متجر الشخصيات -->
     <div id="shop-screen" class="screen">
         <div class="glass-card" style="max-width:480px;">
             <div class="top-user-bar">
@@ -261,7 +257,6 @@
         </div>
     </div>
 
-    <!-- 5. شاشة قائمة الأبطال العالمية -->
     <div id="leaderboard-screen" class="screen">
         <div class="glass-card">
             <h2>👑 أبطال تحدي 1 ضد 1</h2>
@@ -270,7 +265,6 @@
             <button class="btn btn-dark" onclick="openScreen('menu-screen')">رجوع للقائمة 🔙</button>
         </div>
     </div>
-    <!-- 6. شاشة اللعب الكاملة -->
     <div id="game-screen">
         <div id="top-hud">
             <div class="hud-group">
@@ -301,7 +295,7 @@
     <script type="module">
         import { initializeApp } from "https://gstatic.com";
         import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
-        import { getDatabase, ref, set, get, update, onValue, remove, onDisconnect } from "https://gstatic.com";
+        import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, getDocs, onSnapshot, deleteDoc } from "https://gstatic.com";
 
         const firebaseConfig = {
             apiKey: "AIzaSyDEXQH-TAxcy4TO8cmsp7-LTgLvV5GaQbs",
@@ -315,10 +309,10 @@
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
-        const db = getDatabase(app);
+        const db = getFirestore(app);
 
-        window.fb = { auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, ref, set, get, update, onValue, remove, onDisconnect };
-        
+        window.fb = { auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, doc, setDoc, getDoc, updateDoc, collection, getDocs, onSnapshot, deleteDoc };
+
         onAuthStateChanged(auth, async (user) => {
             if (user && window.onUserLoggedIn) {
                 window.onUserLoggedIn(user);
@@ -355,13 +349,16 @@
 
         window.onUserLoggedIn = async function(user) {
             currentUser = user;
-            const { db, ref, get, set } = window.fb;
-            const snap = await get(ref(db, 'users/' + user.uid));
-            if (snap.exists()) {
-                userData = Object.assign(userData, snap.val());
-            } else {
-                await set(ref(db, 'users/' + user.uid), userData);
-            }
+            try {
+                const { db, doc, getDoc, setDoc } = window.fb;
+                const snap = await getDoc(doc(db, 'users', user.uid));
+                if (snap.exists()) {
+                    userData = Object.assign(userData, snap.data());
+                } else {
+                    userData.username = user.email.split('@')[0];
+                    await setDoc(doc(db, 'users', user.uid), userData);
+                }
+            } catch (e) { console.log(e); }
             openScreen('menu-screen');
         };
 
@@ -375,15 +372,15 @@
             }
             errEl.innerText = "جاري إنشاء الحساب...";
             try {
-                const { auth, db, createUserWithEmailAndPassword, ref, set } = window.fb;
+                const { auth, db, createUserWithEmailAndPassword, doc, setDoc } = window.fb;
                 const cred = await createUserWithEmailAndPassword(auth, uname + "@diamondgame.com", pass);
                 userData = { username: uname, gems: 50, tripLevel: 1, pvpWins: 0, pvpScore: 0, unlockedChars: ["basic"], selectedChar: "basic" };
-                await set(ref(db, 'users/' + cred.user.uid), userData);
+                await setDoc(doc(db, 'users', cred.user.uid), userData);
                 errEl.innerText = "";
                 openScreen('menu-screen');
             } catch (e) {
-                if (e.code === 'auth/email-already-in-use') errEl.innerText = "اسم المستخدم محجوز بالفعل، جرب اسماً آخر أو اضغط تسجيل الدخول.";
-                else errEl.innerText = "خطأ: " + e.code;
+                if (e.code === 'auth/email-already-in-use') errEl.innerText = "اسم المستخدم محجوز، جرب اسماً آخر أو اضغط تسجيل الدخول.";
+                else errEl.innerText = "خطأ: " + (e.message || e.code);
             }
         }
 
@@ -405,16 +402,15 @@
             }
         }
 
-        function logoutUser() {
-            window.fb.signOut(window.fb.auth);
-        }
+        function logoutUser() { window.fb.signOut(window.fb.auth); }
 
         async function saveUserData() {
             if (!currentUser) return;
-            const { db, ref, set } = window.fb;
-            await set(ref(db, 'users/' + currentUser.uid), userData);
+            try {
+                const { db, doc, setDoc } = window.fb;
+                await setDoc(doc(db, 'users', currentUser.uid), userData);
+            } catch (e) {}
         }
-
         function updateMenuUI() {
             document.getElementById('menu-username').innerText = userData.username;
             document.getElementById('menu-gems').innerText = userData.gems;
@@ -432,14 +428,10 @@
                 if (selected) btnHtml = `<button class="char-btn" style="background:#00f5d4; color:#000;">مُختار ✅</button>`;
                 else if (owned) btnHtml = `<button class="char-btn" style="background:#38bdf8; color:#000;" onclick="selectChar('${ch.id}')">اختيار</button>`;
                 else btnHtml = `<button class="char-btn" style="background:#fee440; color:#000;" onclick="buyChar('${ch.id}', ${ch.price})">شراء ${ch.price}💎</button>`;
-
                 return `
                     <div class="char-card ${selected ? 'selected' : ''}">
                         <div style="font-size:32px; margin-left:10px;">${ch.emoji}</div>
-                        <div class="char-info" style="flex:1;">
-                            <h4>${ch.name}</h4>
-                            <p>${ch.desc}</p>
-                        </div>
+                        <div class="char-info" style="flex:1;"><h4>${ch.name}</h4><p>${ch.desc}</p></div>
                         ${btnHtml}
                     </div>
                 `;
@@ -447,10 +439,7 @@
         }
 
         async function buyChar(id, price) {
-            if (userData.gems < price) {
-                alert("رصيد الماس غير كافٍ! اجمع المزيد في رحلة المغامرة 💎");
-                return;
-            }
+            if (userData.gems < price) { alert("رصيد الماس غير كافٍ! 💎"); return; }
             userData.gems -= price;
             userData.unlockedChars.push(id);
             userData.selectedChar = id;
@@ -468,37 +457,29 @@
             openScreen('leaderboard-screen');
             const listEl = document.getElementById('global-leaderboard-list');
             listEl.innerHTML = "<p>جاري تحميل قائمة الأبطال...</p>";
-            const { db, ref, get } = window.fb;
-            const snap = await get(ref(db, 'users'));
-            let players = [];
-            if (snap.exists()) {
-                snap.forEach(child => {
-                    const val = child.val();
+            try {
+                const { db, collection, getDocs } = window.fb;
+                const snap = await getDocs(collection(db, 'users'));
+                let players = [];
+                snap.forEach(docSnap => {
+                    const val = docSnap.data();
                     if (val.pvpScore > 0) players.push(val);
                 });
-            }
-            players.sort((a, b) => b.pvpScore - a.pvpScore);
-            players = players.slice(0, 10);
-
-            if (players.length === 0) {
-                listEl.innerHTML = "<p style='color:#aaa;'>لا يوجد أبطال أونلاين بعد.. كن الأول! 👑</p>";
-            } else {
-                listEl.innerHTML = players.map((p, i) => `
-                    <div class="score-row ${i === 0 ? 'rank-1' : ''}">
-                        <span>${i === 0 ? '👑' : `#${i + 1}`} ${p.username}</span>
-                        <span style="color:#00f5d4;">${p.pvpScore} نقطة (${p.pvpWins} فوز)</span>
-                    </div>
-                `).join('');
-            }
+                players.sort((a, b) => b.pvpScore - a.pvpScore);
+                players = players.slice(0, 10);
+                listEl.innerHTML = players.length === 0
+                    ? "<p style='color:#aaa;'>لا يوجد أبطال أونلاين بعد.. كن الأول! 👑</p>"
+                    : players.map((p, i) => `
+                        <div class="score-row ${i === 0 ? 'rank-1' : ''}">
+                            <span>${i === 0 ? '👑' : `#${i + 1}`} ${p.username}</span>
+                            <span style="color:#00f5d4;">${p.pvpScore} نقطة (${p.pvpWins} فوز)</span>
+                        </div>
+                    `).join('');
+            } catch (e) { listEl.innerHTML = "<p style='color:#aaa;'>تأكد من تفعيل Cloud Firestore</p>"; }
         }
-        let gameMode = 'trip';
-        let roomId = null;
-        let isHost = false;
-        let isVsAI = false;
+        let gameMode = 'trip', roomId = null, isHost = false, isVsAI = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🤖" };
-        let matchmakingTimeout = null;
-        let queueRef = null;
-        let roomUnsubscribe = null;
+        let matchmakingTimeout = null, roomUnsubscribe = null;
 
         function startTripMode() {
             gameMode = 'trip';
@@ -510,61 +491,61 @@
         async function startOnlineSearch() {
             openScreen('matchmaking-screen');
             document.getElementById('match-status').innerText = "جاري البحث عن لاعب متصل...";
-            const { db, ref, get, set, remove, onValue, onDisconnect } = window.fb;
-            const waitingRef = ref(db, 'matchmaking/waiting');
-            const snap = await get(waitingRef);
+            const { db, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot } = window.fb;
+            const waitingDoc = doc(db, 'matchmaking', 'waiting');
 
-            if (snap.exists() && snap.val().uid !== currentUser.uid) {
-                const hostData = snap.val();
-                await remove(waitingRef);
-                roomId = hostData.roomId;
-                isHost = false;
-                isVsAI = false;
-                rival = { x: 1, y: 1, gems: 0, name: hostData.username, frozenUntil: 0, emoji: "🧑‍🚀" };
-                await set(ref(db, `rooms/${roomId}/guest`), { uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 });
-                joinPvPRoom(hostData.seed);
-            } else {
-                roomId = "room_" + Date.now();
-                isHost = true;
-                const seed = Math.floor(Math.random() * 99999);
-                queueRef = waitingRef;
-                await set(waitingRef, { uid: currentUser.uid, username: userData.username, roomId: roomId, seed: seed });
-                onDisconnect(waitingRef).remove();
+            try {
+                const snap = await getDoc(waitingDoc);
+                if (snap.exists() && snap.data().uid !== currentUser.uid && (Date.now() - snap.data().ts < 15000)) {
+                    const hostData = snap.data();
+                    await deleteDoc(waitingDoc);
+                    roomId = hostData.roomId;
+                    isHost = false; isVsAI = false;
+                    rival = { x: 1, y: 1, gems: 0, name: hostData.username, frozenUntil: 0, emoji: "🧑‍🚀" };
+                    await updateDoc(doc(db, 'rooms', roomId), { guest: { uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 } });
+                    joinPvPRoom(hostData.seed);
+                    return;
+                }
+            } catch (e) {}
 
-                let sec = 5;
-                document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثوانٍ`;
-                
-                const guestRef = ref(db, `rooms/${roomId}/guest`);
-                roomUnsubscribe = onValue(guestRef, (gSnap) => {
-                    if (gSnap.exists()) {
+            roomId = "room_" + Date.now();
+            isHost = true;
+            const seed = Math.floor(Math.random() * 99999);
+            try {
+                await setDoc(doc(db, 'rooms', roomId), { host: { uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 } });
+                await setDoc(waitingDoc, { uid: currentUser.uid, username: userData.username, roomId: roomId, seed: seed, ts: Date.now() });
+                roomUnsubscribe = onSnapshot(doc(db, 'rooms', roomId), (rSnap) => {
+                    if (rSnap.exists() && rSnap.data().guest) {
                         clearInterval(matchmakingTimeout);
                         roomUnsubscribe();
-                        remove(waitingRef);
+                        deleteDoc(waitingDoc).catch(()=>{});
                         isVsAI = false;
-                        rival = { x: 1, y: 1, gems: 0, name: gSnap.val().name, frozenUntil: 0, emoji: "🧑‍🚀" };
+                        rival = { x: 1, y: 1, gems: 0, name: rSnap.data().guest.name, frozenUntil: 0, emoji: "🧑‍🚀" };
                         joinPvPRoom(seed);
                     }
                 });
+            } catch (e) {}
 
-                matchmakingTimeout = setInterval(async () => {
-                    sec--;
-                    document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثوانٍ`;
-                    if (sec <= 0) {
-                        clearInterval(matchmakingTimeout);
-                        if (roomUnsubscribe) roomUnsubscribe();
-                        await remove(waitingRef);
-                        isVsAI = true;
-                        rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
-                        joinPvPRoom(seed);
-                    }
-                }, 1000);
-            }
+            let sec = 5;
+            document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثوانٍ`;
+            matchmakingTimeout = setInterval(async () => {
+                sec--;
+                document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثوانٍ`;
+                if (sec <= 0) {
+                    clearInterval(matchmakingTimeout);
+                    if (roomUnsubscribe) roomUnsubscribe();
+                    deleteDoc(waitingDoc).catch(()=>{});
+                    isVsAI = true;
+                    rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
+                    joinPvPRoom(seed);
+                }
+            }, 1000);
         }
 
         async function cancelMatchmaking() {
             clearInterval(matchmakingTimeout);
             if (roomUnsubscribe) roomUnsubscribe();
-            if (queueRef) await window.fb.remove(queueRef);
+            try { await window.fb.deleteDoc(window.fb.doc(window.fb.db, 'matchmaking', 'waiting')); } catch (e) {}
             openScreen('menu-screen');
         }
 
@@ -574,17 +555,14 @@
             initGameSession(pvpLvl, seed);
 
             if (!isVsAI) {
-                const { db, ref, onValue } = window.fb;
-                const rivalPath = isHost ? `rooms/${roomId}/guest` : `rooms/${roomId}/host`;
-                onValue(ref(db, rivalPath), (snap) => {
+                const { db, doc, onSnapshot } = window.fb;
+                onSnapshot(doc(db, 'rooms', roomId), (snap) => {
                     if (snap.exists() && !isPaused) {
-                        const d = snap.val();
-                        rival.x = d.x;
-                        rival.y = d.y;
-                        rival.gems = d.gems;
-                        document.getElementById('hud-rival-gems').innerText = rival.gems;
-                        if (d.frozenUntil > playerFrozenUntil) {
-                            playerFrozenUntil = d.frozenUntil;
+                        const d = isHost ? snap.data().guest : snap.data().host;
+                        if (d) {
+                            rival.x = d.x; rival.y = d.y; rival.gems = d.gems;
+                            document.getElementById('hud-rival-gems').innerText = rival.gems;
+                            if (d.frozenUntil > playerFrozenUntil) playerFrozenUntil = d.frozenUntil;
                         }
                     }
                 });
@@ -593,14 +571,11 @@
 
         function syncPvPState() {
             if (gameMode !== 'pvp' || isVsAI || !roomId) return;
-            const { db, ref, update } = window.fb;
-            const myPath = isHost ? `rooms/${roomId}/host` : `rooms/${roomId}/guest`;
-            update(ref(db, myPath), {
-                x: player.x,
-                y: player.y,
-                gems: gemsCollected,
-                frozenUntil: rival.frozenUntil
-            });
+            const { db, doc, updateDoc } = window.fb;
+            const field = isHost ? 'host' : 'guest';
+            updateDoc(doc(db, 'rooms', roomId), {
+                [field]: { x: player.x, y: player.y, gems: gemsCollected, frozenUntil: rival.frozenUntil }
+            }).catch(()=>{});
         }
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
@@ -1101,7 +1076,6 @@
             ctx.restore();
             if (!isPaused) renderLoopId = requestAnimationFrame(renderLoop);
         }
-
         function drawFixedMinimap() {
             const mw = 150, mh = 110, mx = 14, my = canvas.height - mh - 14;
             const cw = mw / MAP_COLS, ch = mh / MAP_ROWS;
