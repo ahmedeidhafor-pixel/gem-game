@@ -245,7 +245,6 @@
             <button class="btn btn-dark" onclick="cancelMatchmaking()">إلغاء البحث ❌</button>
         </div>
     </div>
-
     <div id="shop-screen" class="screen">
         <div class="glass-card" style="max-width:480px;">
             <div class="top-user-bar">
@@ -265,6 +264,7 @@
             <button class="btn btn-dark" onclick="openScreen('menu-screen')">رجوع للقائمة 🔙</button>
         </div>
     </div>
+
     <div id="game-screen">
         <div id="top-hud">
             <div class="hud-group">
@@ -291,37 +291,10 @@
             <button class="btn btn-dark" style="max-width:260px;" onclick="exitToMenu()">القائمة الرئيسية 🏠</button>
         </div>
     </div>
-
-    <script type="module">
-        import { initializeApp } from "https://gstatic.com";
-        import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from "https://gstatic.com";
-        import { getFirestore, doc, setDoc, getDoc, updateDoc, collection, getDocs, onSnapshot, deleteDoc } from "https://gstatic.com";
-
-        const firebaseConfig = {
-            apiKey: "AIzaSyDEXQH-TAxcy4TO8cmsp7-LTgLvV5GaQbs",
-            authDomain: "://firebaseapp.com",
-            databaseURL: "https://firebaseio.com",
-            projectId: "diamond-hunter-956e1",
-            storageBucket: "diamond-hunter-956e1.firebasestorage.app",
-            messagingSenderId: "196177173983",
-            appId: "1:196177173983:web:478802a24586b4862cf86a"
-        };
-
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        const db = getFirestore(app);
-
-        window.fb = { auth, db, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut, doc, setDoc, getDoc, updateDoc, collection, getDocs, onSnapshot, deleteDoc };
-
-        onAuthStateChanged(auth, async (user) => {
-            if (user && window.onUserLoggedIn) {
-                window.onUserLoggedIn(user);
-            } else if (!user && window.openScreen) {
-                window.openScreen('auth-screen');
-            }
-        });
-    </script>
     <script>
+        const API_KEY = "AIzaSyDEXQH-TAxcy4TO8cmsp7-LTgLvV5GaQbs";
+        const DB_URL = "https://firebaseio.com";
+
         let currentUser = null;
         let userData = {
             username: "لاعب",
@@ -340,27 +313,21 @@
             { id: "freezer", name: "صائد الجليد", emoji: "🥶", price: 800, helmet: 2, freezeAmmo: 3, desc: "مسدس تجميد (3 طلقات): يجمد الخصم 3 ثوانٍ أو يفتت الصخور!" }
         ];
 
-        window.openScreen = function(screenId) {
+        function openScreen(screenId) {
             document.querySelectorAll('.screen, #game-screen').forEach(el => el.classList.remove('active'));
             document.getElementById(screenId).classList.add('active');
             if (screenId === 'menu-screen') updateMenuUI();
             if (screenId === 'shop-screen') renderShop();
-        };
+        }
 
-        window.onUserLoggedIn = async function(user) {
-            currentUser = user;
-            try {
-                const { db, doc, getDoc, setDoc } = window.fb;
-                const snap = await getDoc(doc(db, 'users', user.uid));
-                if (snap.exists()) {
-                    userData = Object.assign(userData, snap.data());
-                } else {
-                    userData.username = user.email.split('@')[0];
-                    await setDoc(doc(db, 'users', user.uid), userData);
-                }
-            } catch (e) { console.log(e); }
-            openScreen('menu-screen');
-        };
+        window.addEventListener('load', async () => {
+            const saved = localStorage.getItem('diamondUserSession');
+            if (saved) {
+                currentUser = JSON.parse(saved);
+                await loadUserDataFromCloud();
+                openScreen('menu-screen');
+            }
+        });
 
         async function handleRegister() {
             const uname = document.getElementById('auth-username').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
@@ -372,18 +339,26 @@
             }
             errEl.innerText = "جاري إنشاء الحساب...";
             try {
-                const { auth, db, createUserWithEmailAndPassword, doc, setDoc } = window.fb;
-                const cred = await createUserWithEmailAndPassword(auth, uname + "@diamondgame.com", pass);
+                const res = await fetch(`https://googleapis.com{API_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: uname + "@diamondgame.com", password: pass, returnSecureToken: true })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    errEl.innerText = data.error.message === "EMAIL_EXISTS" ? "اسم المستخدم مسجل بالفعل! اضغط تسجيل الدخول." : "خطأ: " + data.error.message;
+                    return;
+                }
+                currentUser = { uid: data.localId, token: data.idToken, username: uname };
                 userData = { username: uname, gems: 50, tripLevel: 1, pvpWins: 0, pvpScore: 0, unlockedChars: ["basic"], selectedChar: "basic" };
-                await setDoc(doc(db, 'users', cred.user.uid), userData);
+                localStorage.setItem('diamondUserSession', JSON.stringify(currentUser));
+                await saveUserData();
                 errEl.innerText = "";
                 openScreen('menu-screen');
             } catch (e) {
-                if (e.code === 'auth/email-already-in-use') errEl.innerText = "اسم المستخدم محجوز، جرب اسماً آخر أو اضغط تسجيل الدخول.";
-                else errEl.innerText = "خطأ: " + (e.message || e.code);
+                errEl.innerText = "تعذر الاتصال بالسيرفر، تأكد من الإنترنت.";
             }
         }
-
         async function handleLogin() {
             const uname = document.getElementById('auth-username').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
@@ -394,23 +369,56 @@
             }
             errEl.innerText = "جاري الدخول...";
             try {
-                const { auth, signInWithEmailAndPassword } = window.fb;
-                await signInWithEmailAndPassword(auth, uname + "@diamondgame.com", pass);
+                const res = await fetch(`https://googleapis.com{API_KEY}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ email: uname + "@diamondgame.com", password: pass, returnSecureToken: true })
+                });
+                const data = await res.json();
+                if (data.error) {
+                    errEl.innerText = "اسم المستخدم أو كلمة المرور غير صحيحة!";
+                    return;
+                }
+                currentUser = { uid: data.localId, token: data.idToken, username: uname };
+                localStorage.setItem('diamondUserSession', JSON.stringify(currentUser));
+                await loadUserDataFromCloud();
                 errEl.innerText = "";
+                openScreen('menu-screen');
             } catch (e) {
-                errEl.innerText = "بيانات الدخول غير صحيحة! تأكد من الاسم وكلمة المرور.";
+                errEl.innerText = "تعذر الاتصال بالسيرفر، تأكد من الإنترنت.";
             }
         }
 
-        function logoutUser() { window.fb.signOut(window.fb.auth); }
+        function logoutUser() {
+            localStorage.removeItem('diamondUserSession');
+            currentUser = null;
+            openScreen('auth-screen');
+        }
+
+        async function loadUserDataFromCloud() {
+            if (!currentUser) return;
+            try {
+                const res = await fetch(`${DB_URL}/users/${currentUser.uid}.json`);
+                const val = await res.json();
+                if (val) userData = Object.assign(userData, val);
+                else {
+                    userData.username = currentUser.username;
+                    await saveUserData();
+                }
+            } catch (e) {}
+        }
 
         async function saveUserData() {
             if (!currentUser) return;
             try {
-                const { db, doc, setDoc } = window.fb;
-                await setDoc(doc(db, 'users', currentUser.uid), userData);
+                await fetch(`${DB_URL}/users/${currentUser.uid}.json`, {
+                    method: 'PUT',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(userData)
+                });
             } catch (e) {}
         }
+
         function updateMenuUI() {
             document.getElementById('menu-username').innerText = userData.username;
             document.getElementById('menu-gems').innerText = userData.gems;
@@ -458,13 +466,14 @@
             const listEl = document.getElementById('global-leaderboard-list');
             listEl.innerHTML = "<p>جاري تحميل قائمة الأبطال...</p>";
             try {
-                const { db, collection, getDocs } = window.fb;
-                const snap = await getDocs(collection(db, 'users'));
+                const res = await fetch(`${DB_URL}/users.json`);
+                const data = await res.json();
                 let players = [];
-                snap.forEach(docSnap => {
-                    const val = docSnap.data();
-                    if (val.pvpScore > 0) players.push(val);
-                });
+                if (data) {
+                    Object.values(data).forEach(val => {
+                        if (val && val.pvpScore > 0) players.push(val);
+                    });
+                }
                 players.sort((a, b) => b.pvpScore - a.pvpScore);
                 players = players.slice(0, 10);
                 listEl.innerHTML = players.length === 0
@@ -475,11 +484,11 @@
                             <span style="color:#00f5d4;">${p.pvpScore} نقطة (${p.pvpWins} فوز)</span>
                         </div>
                     `).join('');
-            } catch (e) { listEl.innerHTML = "<p style='color:#aaa;'>تأكد من تفعيل Cloud Firestore</p>"; }
+            } catch (e) { listEl.innerHTML = "<p style='color:#aaa;'>تعذر تحميل القائمة</p>"; }
         }
         let gameMode = 'trip', roomId = null, isHost = false, isVsAI = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🤖" };
-        let matchmakingTimeout = null, roomUnsubscribe = null;
+        let matchmakingTimeout = null, pvpSyncInterval = null;
 
         function startTripMode() {
             gameMode = 'trip';
@@ -491,19 +500,19 @@
         async function startOnlineSearch() {
             openScreen('matchmaking-screen');
             document.getElementById('match-status').innerText = "جاري البحث عن لاعب متصل...";
-            const { db, doc, getDoc, setDoc, updateDoc, deleteDoc, onSnapshot } = window.fb;
-            const waitingDoc = doc(db, 'matchmaking', 'waiting');
-
             try {
-                const snap = await getDoc(waitingDoc);
-                if (snap.exists() && snap.data().uid !== currentUser.uid && (Date.now() - snap.data().ts < 15000)) {
-                    const hostData = snap.data();
-                    await deleteDoc(waitingDoc);
-                    roomId = hostData.roomId;
+                const res = await fetch(`${DB_URL}/matchmaking/waiting.json`);
+                const waiting = await res.json();
+                if (waiting && waiting.uid !== currentUser.uid && (Date.now() - waiting.ts < 12000)) {
+                    await fetch(`${DB_URL}/matchmaking/waiting.json`, { method: 'DELETE' });
+                    roomId = waiting.roomId;
                     isHost = false; isVsAI = false;
-                    rival = { x: 1, y: 1, gems: 0, name: hostData.username, frozenUntil: 0, emoji: "🧑‍🚀" };
-                    await updateDoc(doc(db, 'rooms', roomId), { guest: { uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 } });
-                    joinPvPRoom(hostData.seed);
+                    rival = { x: 1, y: 1, gems: 0, name: waiting.username, frozenUntil: 0, emoji: "🧑‍🚀" };
+                    await fetch(`${DB_URL}/rooms/${roomId}/guest.json`, {
+                        method: 'PUT',
+                        body: JSON.stringify({ uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 })
+                    });
+                    joinPvPRoom(waiting.seed);
                     return;
                 }
             } catch (e) {}
@@ -512,17 +521,13 @@
             isHost = true;
             const seed = Math.floor(Math.random() * 99999);
             try {
-                await setDoc(doc(db, 'rooms', roomId), { host: { uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 } });
-                await setDoc(waitingDoc, { uid: currentUser.uid, username: userData.username, roomId: roomId, seed: seed, ts: Date.now() });
-                roomUnsubscribe = onSnapshot(doc(db, 'rooms', roomId), (rSnap) => {
-                    if (rSnap.exists() && rSnap.data().guest) {
-                        clearInterval(matchmakingTimeout);
-                        roomUnsubscribe();
-                        deleteDoc(waitingDoc).catch(()=>{});
-                        isVsAI = false;
-                        rival = { x: 1, y: 1, gems: 0, name: rSnap.data().guest.name, frozenUntil: 0, emoji: "🧑‍🚀" };
-                        joinPvPRoom(seed);
-                    }
+                await fetch(`${DB_URL}/rooms/${roomId}/host.json`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ uid: currentUser.uid, name: userData.username, x: 1, y: 1, gems: 0, frozenUntil: 0 })
+                });
+                await fetch(`${DB_URL}/matchmaking/waiting.json`, {
+                    method: 'PUT',
+                    body: JSON.stringify({ uid: currentUser.uid, username: userData.username, roomId: roomId, seed: seed, ts: Date.now() })
                 });
             } catch (e) {}
 
@@ -531,10 +536,22 @@
             matchmakingTimeout = setInterval(async () => {
                 sec--;
                 document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثوانٍ`;
+                try {
+                    const gRes = await fetch(`${DB_URL}/rooms/${roomId}/guest.json`);
+                    const guest = await gRes.json();
+                    if (guest) {
+                        clearInterval(matchmakingTimeout);
+                        fetch(`${DB_URL}/matchmaking/waiting.json`, { method: 'DELETE' }).catch(()=>{});
+                        isVsAI = false;
+                        rival = { x: 1, y: 1, gems: 0, name: guest.name, frozenUntil: 0, emoji: "🧑‍🚀" };
+                        joinPvPRoom(seed);
+                        return;
+                    }
+                } catch (e) {}
+
                 if (sec <= 0) {
                     clearInterval(matchmakingTimeout);
-                    if (roomUnsubscribe) roomUnsubscribe();
-                    deleteDoc(waitingDoc).catch(()=>{});
+                    fetch(`${DB_URL}/matchmaking/waiting.json`, { method: 'DELETE' }).catch(()=>{});
                     isVsAI = true;
                     rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
                     joinPvPRoom(seed);
@@ -544,8 +561,7 @@
 
         async function cancelMatchmaking() {
             clearInterval(matchmakingTimeout);
-            if (roomUnsubscribe) roomUnsubscribe();
-            try { await window.fb.deleteDoc(window.fb.doc(window.fb.db, 'matchmaking', 'waiting')); } catch (e) {}
+            try { await fetch(`${DB_URL}/matchmaking/waiting.json`, { method: 'DELETE' }); } catch (e) {}
             openScreen('menu-screen');
         }
 
@@ -555,26 +571,28 @@
             initGameSession(pvpLvl, seed);
 
             if (!isVsAI) {
-                const { db, doc, onSnapshot } = window.fb;
-                onSnapshot(doc(db, 'rooms', roomId), (snap) => {
-                    if (snap.exists() && !isPaused) {
-                        const d = isHost ? snap.data().guest : snap.data().host;
+                pvpSyncInterval = setInterval(async () => {
+                    if (isPaused) return;
+                    try {
+                        const rivalRole = isHost ? 'guest' : 'host';
+                        const res = await fetch(`${DB_URL}/rooms/${roomId}/${rivalRole}.json`);
+                        const d = await res.json();
                         if (d) {
                             rival.x = d.x; rival.y = d.y; rival.gems = d.gems;
                             document.getElementById('hud-rival-gems').innerText = rival.gems;
                             if (d.frozenUntil > playerFrozenUntil) playerFrozenUntil = d.frozenUntil;
                         }
-                    }
-                });
+                    } catch (e) {}
+                }, 400);
             }
         }
 
         function syncPvPState() {
             if (gameMode !== 'pvp' || isVsAI || !roomId) return;
-            const { db, doc, updateDoc } = window.fb;
-            const field = isHost ? 'host' : 'guest';
-            updateDoc(doc(db, 'rooms', roomId), {
-                [field]: { x: player.x, y: player.y, gems: gemsCollected, frozenUntil: rival.frozenUntil }
+            const myRole = isHost ? 'host' : 'guest';
+            fetch(`${DB_URL}/rooms/${roomId}/${myRole}.json`, {
+                method: 'PATCH',
+                body: JSON.stringify({ x: player.x, y: player.y, gems: gemsCollected, frozenUntil: rival.frozenUntil })
             }).catch(()=>{});
         }
         const canvas = document.getElementById('gameCanvas');
@@ -830,7 +848,6 @@
                 }
             }
         }
-
         function updateCamera() {
             let px = player.x * TILE_SIZE + TILE_SIZE / 2;
             let py = player.y * TILE_SIZE + TILE_SIZE / 2;
@@ -850,6 +867,7 @@
                 particles.push({ x: x * TILE_SIZE + 22, y: y * TILE_SIZE + 22, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*6, life: 1, color });
             }
         }
+
         function handlePlayerHit(reason, instantKill = false) {
             if (!instantKill && helmetHP > 1) {
                 helmetHP--;
@@ -923,7 +941,6 @@
             updateHUD();
             syncPvPState();
         }
-
         async function finishPvPMatch() {
             if (isPaused) return;
             isPaused = true;
@@ -1115,7 +1132,8 @@
         function clearIntervals() {
             clearInterval(physicsInterval); clearInterval(enemyInterval);
             clearInterval(timerInterval); clearInterval(waterInterval);
-            clearInterval(aiInterval); cancelAnimationFrame(renderLoopId);
+            clearInterval(aiInterval); clearInterval(pvpSyncInterval);
+            cancelAnimationFrame(renderLoopId);
         }
 
         let isDragging = false, dragStartX = 0, dragStartY = 0;
