@@ -206,7 +206,7 @@
             <h1>صائد الماس أونلاين 💎</h1>
             <p style="font-size:13px; color:#cbd5e1; margin-bottom:12px;">اكتب اسم مستخدم بالإنجليزية (مثل: ahmed) وكلمة مرور</p>
             <input type="text" id="auth-username" class="input-field" placeholder="اسم المستخدم (إنجليزي بدون مسافات)">
-            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (5 أرقام أو أحرف)">
+            <input type="password" id="auth-password" class="input-field" placeholder="كلمة المرور (6 أرقام أو أحرف)">
             <p id="auth-error" style="color:#ff4d6d; font-size:12px; margin:6px 0; font-weight:bold;"></p>
             <button class="btn" onclick="handleLogin()">تسجيل الدخول ▶️</button>
             <button class="btn btn-dark" onclick="handleRegister()">إنشاء حساب جديد ✨</button>
@@ -231,7 +231,7 @@
                 <div class="mode-box" style="border-color:rgba(247,37,133,0.5);" onclick="startOnlineSearch()">
                     <div style="font-size:32px;">⚔️</div>
                     <h3 style="margin:5px 0; color:#ff70a6; font-size:16px;">تحدي أونلاين 1 ضد 1</h3>
-                    <p style="margin:0; font-size:12px; color:#cbd5e1;">نافس لاعبين أو AI ذكي<br>وادخل قائمة الأبطال!</p>
+                    <p style="margin:0; font-size:12px; color:#cbd5e1;">نافس لاعبين حقيقيين أونلاين<br>وادخل قائمة الأبطال!</p>
                 </div>
             </div>
 
@@ -243,10 +243,10 @@
 
     <div id="matchmaking-screen" class="screen">
         <div class="glass-card">
-            <h2>⚔️ البحث عن خصم أونلاين</h2>
-            <div style="font-size:42px; margin:15px 0;">🔍</div>
-            <p id="match-status" style="color:#00f5d4; font-weight:bold;">جاري الاتصال بغرفة الأونلاين المباشرة...</p>
-            <p id="match-timer" style="font-size:13px; color:#cbd5e1;">سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال 25 ثانية</p>
+            <h2>⚔️ تحدي أونلاين 1 ضد 1</h2>
+            <div style="font-size:42px; margin:15px 0;">🌐</div>
+            <p id="match-status" style="color:#00f5d4; font-weight:bold;">جاري الاتصال بغرفة الأونلاين...</p>
+            <p id="match-timer" style="font-size:13px; color:#cbd5e1;">في انتظار دخول لاعب حقيقي معك في الغرفة...</p>
             <button class="btn btn-dark" onclick="cancelMatchmaking()">إلغاء البحث ❌</button>
         </div>
     </div>
@@ -350,8 +350,8 @@
             const uname = rawInput.split('@')[0].replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
-            if (uname.length < 3 || pass.length < 5) {
-                errEl.innerText = "اكتب اسم مستخدم إنجليزي (3 أحرف على الأقل) وكلمة مرور 5 أرقام أو أحرف.";
+            if (uname.length < 3 || pass.length < 6) {
+                errEl.innerText = "اكتب اسم مستخدم إنجليزي (3 أحرف على الأقل) وكلمة مرور 6 أرقام أو أحرف.";
                 return;
             }
             let accounts = JSON.parse(localStorage.getItem('diamondAllAccounts')) || {};
@@ -374,8 +374,8 @@
             const uname = rawInput.split('@')[0].replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
-            if (!uname || pass.length < 5) {
-                errEl.innerText = "أدخل اسم المستخدم وكلمة المرور (5 أرقام أو أحرف على الأقل).";
+            if (!uname || pass.length < 6) {
+                errEl.innerText = "أدخل اسم المستخدم وكلمة المرور (6 أرقام أو أحرف على الأقل).";
                 return;
             }
             let accounts = JSON.parse(localStorage.getItem('diamondAllAccounts')) || {};
@@ -474,98 +474,105 @@
                 `).join('');
         }
         // ================= [ الجزء 8 من 16 ] =================
-        let gameMode = 'trip', isHost = false, isVsAI = false;
-        let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🤖" };
-        let matchmakingTimeout = null, peer = null, conn = null;
-        const ARENA_ROOM_ID = "diamond-hunter-egypt-room-1";
+        let gameMode = 'trip', isHost = false;
+        let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🧑‍🚀" };
+        let mqttClient = null, activeRoomTopic = null;
+        const LOBBY_TOPIC = "diamond-hunter-egypt-lobby-2026";
 
         function startTripMode() {
             gameMode = 'trip';
-            isVsAI = false;
             let lvl = Math.min(10, userData.tripLevel) - 1;
             initGameSession(lvl, Math.floor(Math.random() * 99999));
         }
 
         function startOnlineSearch() {
             openScreen('matchmaking-screen');
-            document.getElementById('match-status').innerText = "جاري الاتصال بغرفة الأونلاين المباشرة...";
-            if (peer) { try { peer.destroy(); } catch (e) {} }
+            document.getElementById('match-status').innerText = "جاري الاتصال بسيرفر الأونلاين المباشر...";
+            document.getElementById('match-timer').innerText = "انتظر حتى يضغط صديقك على تحدي أونلاين...";
 
-            peer = new Peer(ARENA_ROOM_ID);
+            if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
 
-            peer.on('open', () => {
-                isHost = true;
-                const seed = Math.floor(Math.random() * 99999);
-                document.getElementById('match-status').innerText = "في انتظار دخول لاعب آخر للغرفة...";
+            const myId = "p_" + userData.username + "_" + Math.floor(Math.random() * 99999);
+            const mySeed = Math.floor(Math.random() * 99999);
+            let matched = false;
 
-                peer.on('connection', (connection) => {
-                    conn = connection;
-                    isVsAI = false;
-                    clearInterval(matchmakingTimeout);
-                    setupPeerEvents(seed);
-                    conn.on('open', () => {
-                        conn.send({ type: 'init', name: userData.username, seed: seed });
-                        joinPvPRoom(seed);
-                    });
-                });
+            mqttClient = mqtt.connect("wss://://hivemq.com", {
+                clientId: myId,
+                clean: true,
+                connectTimeout: 8000
+            });
 
-                let sec = 25;
-                document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
-                matchmakingTimeout = setInterval(() => {
-                    sec--;
-                    document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
-                    if (sec <= 0) {
-                        clearInterval(matchmakingTimeout);
-                        try { peer.destroy(); } catch (e) {}
-                        isVsAI = true;
-                        rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
-                        joinPvPRoom(seed);
+            mqttClient.on("connect", () => {
+                document.getElementById('match-status').innerText = "متصل أونلاين ✅ في انتظار دخول خصم حقيقي...";
+                mqttClient.subscribe(LOBBY_TOPIC);
+
+                const announceInterval = setInterval(() => {
+                    if (matched || !mqttClient || !mqttClient.connected) {
+                        clearInterval(announceInterval);
+                        return;
                     }
-                }, 1000);
+                    mqttClient.publish(LOBBY_TOPIC, JSON.stringify({
+                        type: "seek",
+                        id: myId,
+                        name: userData.username,
+                        seed: mySeed
+                    }));
+                }, 1500);
             });
 
-            peer.on('error', (err) => {
-                if (err.type === 'unavailable-id') {
-                    isHost = false;
-                    isVsAI = false;
-                    peer = new Peer();
-                    peer.on('open', () => {
-                        conn = peer.connect(ARENA_ROOM_ID);
-                        setupPeerEvents(null);
-                        conn.on('open', () => {
-                            conn.send({ type: 'hello', name: userData.username });
-                        });
-                    });
-                } else {
-                    isVsAI = true;
-                    rival = { x: 1, y: 1, gems: 0, name: "روبوت الذكاء الاصطناعي 🤖", frozenUntil: 0, emoji: "🤖" };
-                    joinPvPRoom(Math.floor(Math.random() * 99999));
-                }
-            });
-        }
+            mqttClient.on("message", (topic, message) => {
+                try {
+                    const data = JSON.parse(message.toString());
 
-        function setupPeerEvents(hostSeed) {
-            conn.on('data', (data) => {
-                if (data.type === 'hello' && isHost) {
-                    rival.name = data.name;
-                    rival.emoji = "🧑‍🚀";
-                } else if (data.type === 'init' && !isHost) {
-                    rival.name = data.name;
-                    rival.emoji = "🧑‍🚀";
-                    joinPvPRoom(data.seed);
-                } else if (data.type === 'sync') {
-                    rival.x = data.x;
-                    rival.y = data.y;
-                    rival.gems = data.gems;
-                    document.getElementById('hud-rival-gems').innerText = rival.gems;
-                    if (data.frozen > playerFrozenUntil) playerFrozenUntil = data.frozen;
-                }
+                    if (topic === LOBBY_TOPIC && !matched) {
+                        if (data.type === "seek" && data.id !== myId) {
+                            matched = true;
+                            isHost = false;
+                            rival.name = data.name;
+                            rival.emoji = "🧑‍🚀";
+                            activeRoomTopic = "diamond-room-" + data.id + "-" + myId;
+
+                            mqttClient.subscribe(activeRoomTopic);
+                            mqttClient.publish(LOBBY_TOPIC, JSON.stringify({
+                                type: "accept",
+                                targetId: data.id,
+                                guestId: myId,
+                                guestName: userData.username,
+                                room: activeRoomTopic,
+                                seed: data.seed
+                            }));
+                            mqttClient.unsubscribe(LOBBY_TOPIC);
+                            joinPvPRoom(data.seed);
+                        } else if (data.type === "accept" && data.targetId === myId) {
+                            matched = true;
+                            isHost = true;
+                            rival.name = data.guestName;
+                            rival.emoji = "🧑‍🚀";
+                            activeRoomTopic = data.room;
+
+                            mqttClient.subscribe(activeRoomTopic);
+                            mqttClient.unsubscribe(LOBBY_TOPIC);
+                            joinPvPRoom(data.seed);
+                        }
+                    } else if (topic === activeRoomTopic && data.sender !== myId) {
+                        if (data.type === "sync") {
+                            rival.x = data.x;
+                            rival.y = data.y;
+                            rival.gems = data.gems;
+                            document.getElementById('hud-rival-gems').innerText = rival.gems;
+                            if (data.frozen > playerFrozenUntil) playerFrozenUntil = data.frozen;
+                        }
+                    }
+                } catch (e) {}
+            });
+
+            mqttClient.on("error", () => {
+                document.getElementById('match-status').innerText = "تعذر الاتصال؛ تأكد من اتصال الإنترنت لديك.";
             });
         }
 
         function cancelMatchmaking() {
-            clearInterval(matchmakingTimeout);
-            if (peer) { try { peer.destroy(); } catch (e) {} }
+            if (mqttClient) { try { mqttClient.end(true); } catch (e) {} }
             openScreen('menu-screen');
         }
 
@@ -576,14 +583,15 @@
         }
 
         function syncPvPState() {
-            if (gameMode !== 'pvp' || isVsAI || !conn || !conn.open) return;
-            conn.send({
-                type: 'sync',
+            if (gameMode !== 'pvp' || !mqttClient || !mqttClient.connected || !activeRoomTopic) return;
+            mqttClient.publish(activeRoomTopic, JSON.stringify({
+                type: "sync",
+                sender: mqttClient.options.clientId,
                 x: player.x,
                 y: player.y,
                 gems: gemsCollected,
                 frozen: rival.frozenUntil
-            });
+            }));
         }
         // ================= [ الجزء 9 من 16 ] =================
         const canvas = document.getElementById('gameCanvas');
@@ -601,7 +609,7 @@
         let screenShake = 0, animTick = 0;
         let helmetHP = 1, freezeAmmo = 0, playerFrozenUntil = 0;
         let freezeBeams = [];
-        let physicsInterval, enemyInterval, timerInterval, waterInterval, aiInterval, renderLoopId;
+        let physicsInterval, enemyInterval, timerInterval, waterInterval, renderLoopId;
 
         function resizeCanvas() {
             canvas.width = window.innerWidth;
@@ -767,10 +775,6 @@
             physicsInterval = setInterval(updatePhysics, 210);
             enemyInterval = setInterval(updateEnemies, Math.max(250, 420 - lvl * 20));
             waterInterval = setInterval(spreadWater, 2400);
-            if (isVsAI) {
-                let aiSpeed = Math.max(240, 520 - (userData.tripLevel * 25));
-                aiInterval = setInterval(updateSmartAI, aiSpeed);
-            }
 
             timerInterval = setInterval(() => {
                 if (!isPaused) {
@@ -825,38 +829,6 @@
                 syncPvPState();
             }
             freezeBeams.push({ x: player.x, y: player.y, radius: 10, alpha: 1 });
-        }
-
-        function updateSmartAI() {
-            if (isPaused || !isVsAI || Date.now() < rival.frozenUntil) return;
-            let nearestGem = null, minDist = 9999;
-            for (let r = 1; r < MAP_ROWS - 1; r++) {
-                for (let c = 1; c < MAP_COLS - 1; c++) {
-                    if (map[r][c] === 4) {
-                        let d = Math.hypot(c - rival.x, r - rival.y);
-                        if (d < minDist) { minDist = d; nearestGem = { x: c, y: r }; }
-                    }
-                }
-            }
-            if (!nearestGem) return;
-
-            let dirs = [{dx:1,dy:0}, {dx:-1,dy:0}, {dx:0,dy:1}, {dx:0,dy:-1}];
-            dirs.sort((a, b) => Math.hypot((rival.x+a.dx)-nearestGem.x, (rival.y+a.dy)-nearestGem.y) - Math.hypot((rival.x+b.dx)-nearestGem.x, (rival.y+b.dy)-nearestGem.y));
-
-            for (let d of dirs) {
-                let nx = rival.x + d.dx, ny = rival.y + d.dy;
-                let cell = map[ny][nx];
-                if (cell === 0 || cell === 1 || cell === 4) {
-                    if (cell === 4) {
-                        map[ny][nx] = 0;
-                        rival.gems++;
-                        document.getElementById('hud-rival-gems').innerText = rival.gems;
-                        if (rival.gems >= Math.ceil(totalGems / 2)) finishPvPMatch();
-                    } else if (cell === 1) map[ny][nx] = 0;
-                    rival.x = nx; rival.y = ny;
-                    break;
-                }
-            }
         }
         // ================= [ الجزء 11 من 16 ] =================
         function updateCamera() {
@@ -1146,7 +1118,6 @@
         function clearIntervals() {
             clearInterval(physicsInterval); clearInterval(enemyInterval);
             clearInterval(timerInterval); clearInterval(waterInterval);
-            clearInterval(aiInterval);
             cancelAnimationFrame(renderLoopId);
         }
         // ================= [ الجزء 16 من 16 ] =================
