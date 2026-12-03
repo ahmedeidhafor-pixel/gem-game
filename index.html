@@ -1,3 +1,4 @@
+<!-- ================= [ الجزء 1 من 14 ] ================= -->
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -45,6 +46,7 @@
             text-align: center;
             box-shadow: 0 10px 35px rgba(0, 0, 0, 0.6);
         }
+<!-- ================= [ الجزء 2 من 14 ] ================= -->
         h1, h2 {
             margin: 0 0 10px;
             background: linear-gradient(45deg, #00f5d4, #fee440);
@@ -110,6 +112,7 @@
             transition: 0.2s;
         }
         .mode-box:hover { border-color: #00f5d4; transform: translateY(-2px); }
+<!-- ================= [ الجزء 3 من 14 ] ================= -->
         .char-card {
             display: flex;
             align-items: center;
@@ -194,6 +197,7 @@
         .rank-1 { border: 1px solid #fee440; background: rgba(254, 228, 64, 0.18); font-weight: 900; }
     </style>
 </head>
+<!-- ================= [ الجزء 4 من 14 ] ================= -->
 <body>
 
     <div id="auth-screen" class="screen active">
@@ -245,6 +249,7 @@
             <button class="btn btn-dark" onclick="cancelMatchmaking()">إلغاء البحث ❌</button>
         </div>
     </div>
+<!-- ================= [ الجزء 5 من 14 ] ================= -->
     <div id="shop-screen" class="screen">
         <div class="glass-card" style="max-width:480px;">
             <div class="top-user-bar">
@@ -291,11 +296,13 @@
             <button class="btn btn-dark" style="max-width:260px;" onclick="exitToMenu()">القائمة الرئيسية 🏠</button>
         </div>
     </div>
+<!-- ================= [ الجزء 6 من 14 ] ================= -->
     <script>
         const API_KEY = "AIzaSyDEXQH-TAxcy4TO8cmsp7-LTgLvV5GaQbs";
         const DB_URL = "https://firebaseio.com";
 
         let currentUser = null;
+        let offlineMode = false;
         let userData = {
             username: "لاعب",
             gems: 50,
@@ -330,7 +337,8 @@
         });
 
         async function handleRegister() {
-            const uname = document.getElementById('auth-username').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+            const rawInput = document.getElementById('auth-username').value.trim().toLowerCase();
+            const uname = rawInput.split('@')[0].replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
             if (uname.length < 3 || pass.length < 6) {
@@ -349,6 +357,7 @@
                     errEl.innerText = data.error.message === "EMAIL_EXISTS" ? "اسم المستخدم مسجل بالفعل! اضغط تسجيل الدخول." : "خطأ: " + data.error.message;
                     return;
                 }
+                offlineMode = false;
                 currentUser = { uid: data.localId, token: data.idToken, username: uname };
                 userData = { username: uname, gems: 50, tripLevel: 1, pvpWins: 0, pvpScore: 0, unlockedChars: ["basic"], selectedChar: "basic" };
                 localStorage.setItem('diamondUserSession', JSON.stringify(currentUser));
@@ -356,11 +365,25 @@
                 errEl.innerText = "";
                 openScreen('menu-screen');
             } catch (e) {
-                errEl.innerText = "تعذر الاتصال بالسيرفر، تأكد من الإنترنت.";
+                offlineMode = true;
+                let localAccounts = JSON.parse(localStorage.getItem('diamondLocalAccounts')) || {};
+                if (localAccounts[uname]) {
+                    errEl.innerText = "اسم المستخدم مسجل محلياً! اضغط تسجيل الدخول.";
+                    return;
+                }
+                currentUser = { uid: "local_" + uname, username: uname };
+                userData = { username: uname, pass: pass, gems: 50, tripLevel: 1, pvpWins: 0, pvpScore: 0, unlockedChars: ["basic"], selectedChar: "basic" };
+                localAccounts[uname] = userData;
+                localStorage.setItem('diamondLocalAccounts', JSON.stringify(localAccounts));
+                localStorage.setItem('diamondUserSession', JSON.stringify(currentUser));
+                errEl.innerText = "";
+                openScreen('menu-screen');
             }
         }
+<!-- ================= [ الجزء 7 من 14 ] ================= -->
         async function handleLogin() {
-            const uname = document.getElementById('auth-username').value.trim().toLowerCase().replace(/[^a-z0-9_]/g, '');
+            const rawInput = document.getElementById('auth-username').value.trim().toLowerCase();
+            const uname = rawInput.split('@')[0].replace(/[^a-z0-9_]/g, '');
             const pass = document.getElementById('auth-password').value;
             const errEl = document.getElementById('auth-error');
             if (!uname || !pass) {
@@ -379,13 +402,24 @@
                     errEl.innerText = "اسم المستخدم أو كلمة المرور غير صحيحة!";
                     return;
                 }
+                offlineMode = false;
                 currentUser = { uid: data.localId, token: data.idToken, username: uname };
                 localStorage.setItem('diamondUserSession', JSON.stringify(currentUser));
                 await loadUserDataFromCloud();
                 errEl.innerText = "";
                 openScreen('menu-screen');
             } catch (e) {
-                errEl.innerText = "تعذر الاتصال بالسيرفر، تأكد من الإنترنت.";
+                offlineMode = true;
+                let localAccounts = JSON.parse(localStorage.getItem('diamondLocalAccounts')) || {};
+                if (localAccounts[uname] && localAccounts[uname].pass === pass) {
+                    currentUser = { uid: "local_" + uname, username: uname };
+                    userData = Object.assign(userData, localAccounts[uname]);
+                    localStorage.setItem('diamondUserSession', JSON.stringify(currentUser));
+                    errEl.innerText = "";
+                    openScreen('menu-screen');
+                } else {
+                    errEl.innerText = "الحساب غير موجود محلياً؛ اضغط 'إنشاء حساب جديد ✨' أولاً.";
+                }
             }
         }
 
@@ -397,19 +431,22 @@
 
         async function loadUserDataFromCloud() {
             if (!currentUser) return;
+            let localAccounts = JSON.parse(localStorage.getItem('diamondLocalAccounts')) || {};
+            if (localAccounts[currentUser.username]) {
+                userData = Object.assign(userData, localAccounts[currentUser.username]);
+            }
             try {
                 const res = await fetch(`${DB_URL}/users/${currentUser.uid}.json`);
                 const val = await res.json();
                 if (val) userData = Object.assign(userData, val);
-                else {
-                    userData.username = currentUser.username;
-                    await saveUserData();
-                }
             } catch (e) {}
         }
 
         async function saveUserData() {
             if (!currentUser) return;
+            let localAccounts = JSON.parse(localStorage.getItem('diamondLocalAccounts')) || {};
+            localAccounts[currentUser.username] = userData;
+            localStorage.setItem('diamondLocalAccounts', JSON.stringify(localAccounts));
             try {
                 await fetch(`${DB_URL}/users/${currentUser.uid}.json`, {
                     method: 'PUT',
@@ -465,27 +502,31 @@
             openScreen('leaderboard-screen');
             const listEl = document.getElementById('global-leaderboard-list');
             listEl.innerHTML = "<p>جاري تحميل قائمة الأبطال...</p>";
+            let players = [];
+            let localAccounts = JSON.parse(localStorage.getItem('diamondLocalAccounts')) || {};
+            Object.values(localAccounts).forEach(val => { if (val && val.pvpScore > 0) players.push(val); });
+
             try {
                 const res = await fetch(`${DB_URL}/users.json`);
                 const data = await res.json();
-                let players = [];
                 if (data) {
-                    Object.values(data).forEach(val => {
-                        if (val && val.pvpScore > 0) players.push(val);
-                    });
+                    players = [];
+                    Object.values(data).forEach(val => { if (val && val.pvpScore > 0) players.push(val); });
                 }
-                players.sort((a, b) => b.pvpScore - a.pvpScore);
-                players = players.slice(0, 10);
-                listEl.innerHTML = players.length === 0
-                    ? "<p style='color:#aaa;'>لا يوجد أبطال أونلاين بعد.. كن الأول! 👑</p>"
-                    : players.map((p, i) => `
-                        <div class="score-row ${i === 0 ? 'rank-1' : ''}">
-                            <span>${i === 0 ? '👑' : `#${i + 1}`} ${p.username}</span>
-                            <span style="color:#00f5d4;">${p.pvpScore} نقطة (${p.pvpWins} فوز)</span>
-                        </div>
-                    `).join('');
-            } catch (e) { listEl.innerHTML = "<p style='color:#aaa;'>تعذر تحميل القائمة</p>"; }
+            } catch (e) {}
+
+            players.sort((a, b) => b.pvpScore - a.pvpScore);
+            players = players.slice(0, 10);
+            listEl.innerHTML = players.length === 0
+                ? "<p style='color:#aaa;'>لا يوجد أبطال مسجلون بعد.. العب تحدي 1 ضد 1 وكن الأول! 👑</p>"
+                : players.map((p, i) => `
+                    <div class="score-row ${i === 0 ? 'rank-1' : ''}">
+                        <span>${i === 0 ? '👑' : `#${i + 1}`} ${p.username}</span>
+                        <span style="color:#00f5d4;">${p.pvpScore} نقطة (${p.pvpWins} فوز)</span>
+                    </div>
+                `).join('');
         }
+<!-- ================= [ الجزء 8 من 14 ] ================= -->
         let gameMode = 'trip', roomId = null, isHost = false, isVsAI = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🤖" };
         let matchmakingTimeout = null, pvpSyncInterval = null;
@@ -595,6 +636,7 @@
                 body: JSON.stringify({ x: player.x, y: player.y, gems: gemsCollected, frozenUntil: rival.frozenUntil })
             }).catch(()=>{});
         }
+<!-- ================= [ الجزء 9 من 14 ] ================= -->
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
         const TILE_SIZE = 44;
@@ -716,6 +758,7 @@
             }
             return grid;
         }
+<!-- ================= [ الجزء 10 من 14 ] ================= -->
         function initGameSession(lvl, seed) {
             clearIntervals();
             openScreen('game-screen');
@@ -848,6 +891,7 @@
                 }
             }
         }
+<!-- ================= [ الجزء 11 من 14 ] ================= -->
         function updateCamera() {
             let px = player.x * TILE_SIZE + TILE_SIZE / 2;
             let py = player.y * TILE_SIZE + TILE_SIZE / 2;
@@ -941,6 +985,7 @@
             updateHUD();
             syncPvPState();
         }
+<!-- ================= [ الجزء 12 من 14 ] ================= -->
         async function finishPvPMatch() {
             if (isPaused) return;
             isPaused = true;
@@ -1013,6 +1058,7 @@
                 map[w.r][w.c] = 10;
             }
         }
+// ================= [ الجزء 13 من 16 ] =================
         function renderLoop() {
             animTick += 0.1;
             ctx.save();
@@ -1056,7 +1102,7 @@
                     }
                 }
             }
-
+// ================= [ الجزء 14 من 16 ] =================
             if (gameMode === 'pvp') {
                 let rx = rival.x * TILE_SIZE - camX + 22, ry = rival.y * TILE_SIZE - camY + 24;
                 ctx.font = '30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1093,6 +1139,7 @@
             ctx.restore();
             if (!isPaused) renderLoopId = requestAnimationFrame(renderLoop);
         }
+// ================= [ الجزء 15 من 16 ] =================
         function drawFixedMinimap() {
             const mw = 150, mh = 110, mx = 14, my = canvas.height - mh - 14;
             const cw = mw / MAP_COLS, ch = mh / MAP_ROWS;
@@ -1135,7 +1182,7 @@
             clearInterval(aiInterval); clearInterval(pvpSyncInterval);
             cancelAnimationFrame(renderLoopId);
         }
-
+// ================= [ الجزء 16 من 16 ] =================
         let isDragging = false, dragStartX = 0, dragStartY = 0;
         function handleDrag(cx, cy) {
             if (!isDragging || isPaused) return;
