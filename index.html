@@ -527,6 +527,7 @@
                 `).join('');
         }
 <!-- ================= [ الجزء 8 من 14 ] ================= -->
+
         let gameMode = 'trip', roomId = null, isHost = false, isVsAI = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🤖" };
         let matchmakingTimeout = null, pvpSyncInterval = null;
@@ -544,7 +545,8 @@
             try {
                 const res = await fetch(`${DB_URL}/matchmaking/waiting.json`);
                 const waiting = await res.json();
-                if (waiting && waiting.uid !== currentUser.uid && (Date.now() - waiting.ts < 12000)) {
+                // صلاحية الانتظار 30 ثانية لتتناسب مع الـ 25 ثانية
+                if (waiting && waiting.uid !== currentUser.uid && (Date.now() - waiting.ts < 30000)) {
                     await fetch(`${DB_URL}/matchmaking/waiting.json`, { method: 'DELETE' });
                     roomId = waiting.roomId;
                     isHost = false; isVsAI = false;
@@ -572,11 +574,11 @@
                 });
             } catch (e) {}
 
-            let sec = 5;
-            document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثوانٍ`;
+            let sec = 25;
+            document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
             matchmakingTimeout = setInterval(async () => {
                 sec--;
-                document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثوانٍ`;
+                document.getElementById('match-timer').innerText = `سيتم استدعاء الذكاء الاصطناعي تلقائياً خلال ${sec} ثانية`;
                 try {
                     const gRes = await fetch(`${DB_URL}/rooms/${roomId}/guest.json`);
                     const guest = await gRes.json();
@@ -636,6 +638,7 @@
                 body: JSON.stringify({ x: player.x, y: player.y, gems: gemsCollected, frozenUntil: rival.frozenUntil })
             }).catch(()=>{});
         }
+
 <!-- ================= [ الجزء 9 من 14 ] ================= -->
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
