@@ -35,7 +35,6 @@
             padding: 10px 15px;
             border-radius: 14px;
             border: 2px solid #3d3d6b;
-            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.4);
             font-size: 14px;
             font-weight: bold;
             gap: 5px;
@@ -60,13 +59,12 @@
             border: 4px solid #f77f00;
             border-radius: 12px;
             background-color: #08080c;
-            box-shadow: 0 0 30px rgba(247, 127, 0, 0.25);
             touch-action: none;
         }
         #overlay {
             position: absolute;
             top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(13, 13, 23, 0.94);
+            background: rgba(13, 13, 23, 0.95);
             display: flex;
             flex-direction: column;
             align-items: center;
@@ -76,26 +74,22 @@
             padding: 20px;
             z-index: 10;
         }
-        #overlay h2 { margin: 0 0 10px; color: #fcbf49; font-size: 28px; text-shadow: 0 2px 10px rgba(252, 191, 73, 0.4); }
+        #overlay h2 { margin: 0 0 10px; color: #fcbf49; font-size: 28px; }
         #overlay p { margin: 0 0 20px; color: #ddd; font-size: 15px; line-height: 1.5; }
         .btn {
-            padding: 12px 32px;
-            font-size: 18px;
+            padding: 14px 36px;
+            font-size: 19px;
             background: linear-gradient(45deg, #f77f00, #fcbf49);
             color: #12121f;
             border: none;
             border-radius: 10px;
             cursor: pointer;
             font-weight: 900;
-            box-shadow: 0 4px 15px rgba(247, 127, 0, 0.4);
         }
-        .btn:active { transform: scale(0.96); }
         #toolbar {
             display: flex;
             width: 100%;
             max-width: 600px;
-            justify-content: space-between;
-            align-items: center;
             gap: 10px;
         }
         .small-btn {
@@ -109,7 +103,6 @@
             font-weight: bold;
             cursor: pointer;
         }
-        .small-btn:active { background: #f77f00; color: #000; }
         #hint {
             color: #a2a8d3;
             font-size: 13px;
@@ -123,7 +116,6 @@
             padding: 10px 15px;
             border-radius: 12px;
             border: 1px solid #3d3d6b;
-            margin-top: 5px;
             font-size: 14px;
         }
         #leaderboard h3 { margin: 0 0 8px; color: #00f5d4; font-size: 15px; }
@@ -144,7 +136,7 @@
         <canvas id="gameCanvas" width="600" height="440"></canvas>
         <div id="overlay">
             <h2 id="overlay-title">صائد الماس 💎</h2>
-            <p id="overlay-msg">10 مراحل متدرجة الصعوبة!<br>اجمع الماسات، احذر الصخور، واسحق الوحوش بالصخور لتكسب نقاطاً إضافية!</p>
+            <p id="overlay-msg">10 مراحل متدرجة الصعوبة!<br>اجمع الماسات وافتح باب الخروج!</p>
             <button class="btn" id="start-btn" onclick="startGame()">ابدأ المغامرة ▶️</button>
         </div>
     </div>
@@ -154,7 +146,7 @@
         <button class="small-btn" id="sound-btn" onclick="toggleSound()">الصوت: يعمل 🔊</button>
     </div>
 
-    <div id="hint">📱 اسحب بإصبعك للتحرك | 👾 أسقط الصخور على الوحوش لقتلها (+500 نقطة)</div>
+    <div id="hint">📱 اسحب بإصبعك على الشاشة للتحرك | 👾 أسقط الصخور على الوحوش</div>
 
     <div id="leaderboard">
         <h3>🏅 أفضل النتائج المسجلة:</h3>
@@ -167,10 +159,11 @@
         const TILE_SIZE = 40;
         const COLS = 15;
         const ROWS = 11;
+        const MAX_LEVELS = 10;
 
         let soundEnabled = true;
         let audioCtx = null;
-        
+
         function playSound(type) {
             if (!soundEnabled) return;
             try {
@@ -203,28 +196,20 @@
                     gain.gain.setValueAtTime(0.2, now);
                     gain.gain.linearRampToValueAtTime(0, now + 0.12);
                     osc.start(now); osc.stop(now + 0.12);
-                } else if (type === 'crush') {
-                    osc.type = 'sawtooth';
-                    osc.frequency.setValueAtTime(300, now);
-                    osc.frequency.exponentialRampToValueAtTime(800, now + 0.25);
-                    gain.gain.setValueAtTime(0.25, now);
-                    gain.gain.linearRampToValueAtTime(0, now + 0.25);
-                    osc.start(now); osc.stop(now + 0.25);
                 } else if (type === 'win') {
                     osc.type = 'sine';
                     osc.frequency.setValueAtTime(400, now);
-                    osc.frequency.setValueAtTime(600, now + 0.1);
-                    osc.frequency.setValueAtTime(800, now + 0.2);
+                    osc.frequency.setValueAtTime(700, now + 0.15);
                     gain.gain.setValueAtTime(0.2, now);
-                    gain.gain.linearRampToValueAtTime(0, now + 0.4);
-                    osc.start(now); osc.stop(now + 0.4);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.35);
+                    osc.start(now); osc.stop(now + 0.35);
                 } else if (type === 'lose') {
                     osc.type = 'sawtooth';
                     osc.frequency.setValueAtTime(200, now);
-                    osc.frequency.linearRampToValueAtTime(50, now + 0.4);
-                    gain.gain.setValueAtTime(0.25, now);
-                    gain.gain.linearRampToValueAtTime(0, now + 0.4);
-                    osc.start(now); osc.stop(now + 0.4);
+                    osc.frequency.linearRampToValueAtTime(50, now + 0.35);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.linearRampToValueAtTime(0, now + 0.35);
+                    osc.start(now); osc.stop(now + 0.35);
                 }
             } catch (e) {}
         }
@@ -233,141 +218,6 @@
             soundEnabled = !soundEnabled;
             document.getElementById('sound-btn').innerText = soundEnabled ? 'الصوت: يعمل 🔊' : 'الصوت: صامت 🔇';
         }
-        const levels = [
-            // المرحلة 1
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 2
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 3
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 4
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 5
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 6 (ظهور الوحش الأول)
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 7 (وحشان)
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 8
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 9
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ],
-            // المرحلة 10 (النهائية - 3 وحوش و 14 ماسة)
-            [,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
- ,
-                [2,2,2,2,2,2,2,2,2,2,2,2,2,2,2]
-            ]
-        ];
-
-        const levelTimes =;
-
         let currentLevel = 0;
         let map = [];
         let player = { x: 1, y: 1, dirX: 1, dirY: 0 };
@@ -383,17 +233,82 @@
         let animFrame = 0;
         let physicsInterval, enemyInterval, timerInterval, renderLoopId;
 
+        function generateLevelMap(lvl) {
+            let grid = [];
+            for (let r = 0; r < ROWS; r++) {
+                let row = [];
+                for (let c = 0; c < COLS; c++) {
+                    if (r === 0 || r === ROWS - 1 || c === 0 || c === COLS - 1) {
+                        row.push(2);
+                    } else {
+                        row.push(1);
+                    }
+                }
+                grid.push(row);
+            }
+
+            // مكان البداية وباب الخروج
+            grid[1][1] = 5;
+            grid[1][2] = 0;
+            grid[ROWS - 2][COLS - 2] = 6;
+
+            // جدران داخلية تزداد مع المراحل
+            let wallCount = 4 + lvl * 2;
+            for (let i = 0; i < wallCount; i++) {
+                let r = 2 + ((i * 3 + lvl) % (ROWS - 4));
+                let c = 2 + ((i * 5 + lvl * 2) % (COLS - 4));
+                if (grid[r][c] === 1) grid[r][c] = 2;
+            }
+
+            // الصخور تزداد صعوبة وكثافة
+            let rockCount = 8 + lvl * 2;
+            for (let i = 0; i < rockCount; i++) {
+                let r = 1 + ((i * 2 + lvl * 3) % (ROWS - 3));
+                let c = 2 + ((i * 4 + lvl) % (COLS - 3));
+                if (grid[r][c] === 1 && !(r === 1 && c === 1)) {
+                    grid[r][c] = 3;
+                }
+            }
+
+            // الماسات المطلوبة (من 5 في المرحلة الأولى إلى 14 في العاشرة)
+            let gemTarget = 5 + lvl;
+            let placedGems = 0;
+            let attempt = 0;
+            while (placedGems < gemTarget && attempt < 200) {
+                attempt++;
+                let r = 1 + ((attempt * 3 + lvl) % (ROWS - 2));
+                let c = 1 + ((attempt * 7 + lvl * 2) % (COLS - 2));
+                if (grid[r][c] === 1) {
+                    grid[r][c] = 4;
+                    placedGems++;
+                }
+            }
+
+            // إضافة وحوش بدءاً من المرحلة الخامسة (lvl >= 4)
+            if (lvl >= 4) {
+                let enemyCount = Math.min(3, Math.floor((lvl - 2) / 2));
+                for (let e = 0; e < enemyCount; e++) {
+                    let er = ROWS - 3 - (e * 2);
+                    let ec = 4 + (e * 4);
+                    if (er > 2 && ec < COLS - 2) {
+                        grid[er][ec] = 7;
+                        if (ec + 1 < COLS - 1 && grid[er][ec + 1] !== 2) grid[er][ec + 1] = 0;
+                        if (ec - 1 > 1 && grid[er][ec - 1] !== 2) grid[er][ec - 1] = 0;
+                    }
+                }
+            }
+            return grid;
+        }
+
         function spawnParticles(gridX, gridY, color, count) {
             let cx = gridX * TILE_SIZE + TILE_SIZE / 2;
             let cy = gridY * TILE_SIZE + TILE_SIZE / 2;
             for (let i = 0; i < count; i++) {
                 particles.push({
-                    x: cx,
-                    y: cy,
+                    x: cx, y: cy,
                     vx: (Math.random() - 0.5) * 6,
                     vy: (Math.random() - 0.5) * 6 - 1,
-                    life: 1.0,
-                    color: color,
+                    life: 1.0, color: color,
                     size: Math.random() * 4 + 2
                 });
             }
@@ -401,7 +316,7 @@
 
         function startGame() {
             document.getElementById('overlay').style.display = 'none';
-            if (lives <= 0 || currentLevel >= levels.length) {
+            if (lives <= 0 || currentLevel >= MAX_LEVELS) {
                 currentLevel = 0;
                 score = 0;
                 lives = 3;
@@ -410,10 +325,10 @@
         }
 
         function loadLevel(lvlIndex) {
-            map = levels[lvlIndex].map(row => [...row]);
+            map = generateLevelMap(lvlIndex);
             gemsCollected = 0;
             totalGems = 0;
-            timeLeft = levelTimes[lvlIndex] || 100;
+            timeLeft = 90 + (lvlIndex * 10);
             fallingObjects.clear();
             particles = [];
             enemies = [];
@@ -423,9 +338,7 @@
                 for (let c = 0; c < COLS; c++) {
                     if (map[r][c] === 5) player = { x: c, y: r, dirX: 1, dirY: 0 };
                     if (map[r][c] === 4) totalGems++;
-                    if (map[r][c] === 7) {
-                        enemies.push({ x: c, y: r, dx: 1, dy: 0 });
-                    }
+                    if (map[r][c] === 7) enemies.push({ x: c, y: r, dx: 1, dy: 0 });
                 }
             }
             updateUI();
@@ -449,9 +362,7 @@
                 if (isPaused) return;
                 timeLeft--;
                 updateUI();
-                if (timeLeft <= 0) {
-                    loseLife("انتهى الوقت!");
-                }
+                if (timeLeft <= 0) loseLife("انتهى الوقت!");
             }, 1000);
 
             function renderLoop() {
@@ -479,7 +390,6 @@
             ctx.fillRect(x + 24 - seed, y + 22, 7, 6);
             ctx.fillStyle = '#8b5e34';
             ctx.fillRect(x + 14, y + 14 + seed, 5, 4);
-            ctx.fillRect(x + 6, y + 28, 4, 4);
         }
 
         function drawWall(x, y) {
@@ -490,9 +400,6 @@
             ctx.fillRect(x + 21, y + 2, 17, 17);
             ctx.fillRect(x + 2, y + 21, 10, 17);
             ctx.fillRect(x + 14, y + 21, 24, 17);
-            ctx.fillStyle = '#6c7293';
-            ctx.fillRect(x + 2, y + 2, 17, 2);
-            ctx.fillRect(x + 21, y + 2, 17, 2);
         }
 
         function drawRock(x, y) {
@@ -502,28 +409,16 @@
             grad.addColorStop(0, '#adb5bd');
             grad.addColorStop(0.6, '#6c757d');
             grad.addColorStop(1, '#343a40');
-
             ctx.fillStyle = grad;
             ctx.beginPath();
             ctx.arc(cx, cy, 17, 0, Math.PI * 2);
             ctx.fill();
-
-            ctx.strokeStyle = '#212529';
-            ctx.lineWidth = 1.5;
-            ctx.beginPath();
-            ctx.moveTo(cx - 6, cy + 2);
-            ctx.lineTo(cx - 1, cy + 7);
-            ctx.lineTo(cx + 5, cy + 4);
-            ctx.stroke();
         }
 
         function drawGem(x, y, r, c) {
             let cx = x + TILE_SIZE / 2;
             let cy = y + TILE_SIZE / 2;
             let pulse = Math.sin(animFrame * 0.1 + r + c) * 1.5;
-
-            ctx.shadowColor = '#00f5d4';
-            ctx.shadowBlur = 10;
 
             ctx.fillStyle = '#00bbf9';
             ctx.beginPath();
@@ -542,68 +437,30 @@
             ctx.lineTo(x + 11, cy);
             ctx.closePath();
             ctx.fill();
-
-            ctx.shadowBlur = 0;
-
-            if ((animFrame + r * 5 + c * 3) % 40 < 12) {
-                ctx.fillStyle = '#ffffff';
-                ctx.fillRect(cx - 2, y + 9, 4, 4);
-            }
         }
 
         function drawEnemy(x, y) {
             let cx = x + TILE_SIZE / 2;
             let cy = y + TILE_SIZE / 2;
             let wobble = Math.sin(animFrame * 0.25) * 2;
-
-            ctx.shadowColor = '#ff0055';
-            ctx.shadowBlur = 8;
-
             ctx.fillStyle = '#e63946';
             ctx.beginPath();
             ctx.arc(cx, cy - 2 + wobble, 14, Math.PI, 0);
             ctx.lineTo(cx + 14, cy + 14);
-            ctx.lineTo(cx + 7, cy + 10);
-            ctx.lineTo(cx, cy + 14);
-            ctx.lineTo(cx - 7, cy + 10);
             ctx.lineTo(cx - 14, cy + 14);
             ctx.closePath();
             ctx.fill();
-
-            ctx.shadowBlur = 0;
 
             ctx.fillStyle = '#fff';
             ctx.beginPath();
             ctx.arc(cx - 5, cy - 2 + wobble, 3.5, 0, Math.PI * 2);
             ctx.arc(cx + 5, cy - 2 + wobble, 3.5, 0, Math.PI * 2);
             ctx.fill();
-
-            ctx.fillStyle = '#000';
-            ctx.beginPath();
-            ctx.arc(cx - 5, cy - 2 + wobble, 1.5, 0, Math.PI * 2);
-            ctx.arc(cx + 5, cy - 2 + wobble, 1.5, 0, Math.PI * 2);
-            ctx.fill();
         }
 
         function drawPlayer(x, y) {
             let cx = x + TILE_SIZE / 2;
             let cy = y + TILE_SIZE / 2;
-
-            ctx.save();
-            ctx.fillStyle = 'rgba(255, 243, 176, 0.16)';
-            ctx.beginPath();
-            ctx.moveTo(cx, cy - 6);
-            if (player.dirX !== 0) {
-                ctx.lineTo(cx + player.dirX * 55, cy - 28);
-                ctx.lineTo(cx + player.dirX * 55, cy + 18);
-            } else {
-                let dy = player.dirY || 1;
-                ctx.lineTo(cx - 24, cy + dy * 55);
-                ctx.lineTo(cx + 24, cy + dy * 55);
-            }
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
 
             ctx.fillStyle = '#277da1';
             ctx.fillRect(cx - 11, cy + 2, 22, 14);
@@ -625,36 +482,20 @@
             ctx.arc(cx, cy - 6, 12, Math.PI, 0);
             ctx.fill();
             ctx.fillRect(cx - 14, cy - 7, 28, 3);
-
-            ctx.fillStyle = '#ffffff';
-            ctx.shadowColor = '#fff';
-            ctx.shadowBlur = 8;
-            ctx.fillRect(cx - 3 + eyeOffset, cy - 13, 6, 5);
-            ctx.shadowBlur = 0;
         }
 
         function drawExit(x, y) {
             let isOpen = gemsCollected >= totalGems;
-            ctx.fillStyle = isOpen ? '#118ab2' : '#2b2d42';
-            ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
-
-            ctx.strokeStyle = isOpen ? '#06d6a0' : '#6c757d';
-            ctx.lineWidth = 3;
-            ctx.strokeRect(x + 3, y + 3, TILE_SIZE - 6, TILE_SIZE - 6);
-
-            if (isOpen) {
-                ctx.fillStyle = '#06d6a0';
-                ctx.fillRect(x + 10, y + 8, TILE_SIZE - 20, TILE_SIZE - 14);
-            } else {
-                ctx.fillStyle = '#ef476f';
-                ctx.beginPath();
-                ctx.arc(x + TILE_SIZE/2, y + TILE_SIZE/2, 5, 0, Math.PI * 2);
-                ctx.fill();
-            }
+            ctx.fillStyle = isOpen ? '#06d6a0' : '#2b2d42';
+            ctx.fillRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x + 4, y + 4, TILE_SIZE - 8, TILE_SIZE - 8);
         }
 
         function draw() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+            if (!map || map.length === 0) return;
 
             for (let r = 0; r < ROWS; r++) {
                 for (let c = 0; c < COLS; c++) {
@@ -697,11 +538,7 @@
             let target = map[newY][newX];
 
             if (target === 2) return;
-
-            if (target === 7) {
-                loseLife("اصطدمت بوحش الكهف!");
-                return;
-            }
+            if (target === 7) { loseLife("اصطدمت بوحش الكهف!"); return; }
 
             if (target === 3 && dy === 0) {
                 let beyondX = newX + dx;
@@ -709,18 +546,13 @@
                     map[newY][beyondX] = 3;
                     map[newY][newX] = 0;
                     playSound('rock');
-                } else {
-                    return;
-                }
-            } else if (target === 3) {
-                return;
-            }
+                } else { return; }
+            } else if (target === 3) { return; }
 
             if (target === 1) {
                 playSound('dig');
                 spawnParticles(newX, newY, '#8b5e34', 8);
             }
-
             if (target === 4) {
                 gemsCollected++;
                 score += 100;
@@ -728,14 +560,9 @@
                 spawnParticles(newX, newY, '#00f5d4', 14);
                 updateUI();
             }
-
             if (target === 6) {
-                if (gemsCollected >= totalGems) {
-                    levelComplete();
-                    return;
-                } else {
-                    return;
-                }
+                if (gemsCollected >= totalGems) { levelComplete(); return; }
+                else { return; }
             }
 
             map[player.y][player.x] = 0;
@@ -763,17 +590,10 @@
                 }
 
                 if (validMoves.length > 0) {
-                    let move = validMoves.find(m => m.isPlayer);
-                    if (!move) {
-                        let sameDir = validMoves.find(m => m.dx === en.dx && m.dy === en.dy);
-                        move = (sameDir && Math.random() < 0.7) ? sameDir : validMoves[Math.floor(Math.random() * validMoves.length)];
-                    }
-
+                    let move = validMoves.find(m => m.isPlayer) || validMoves[Math.floor(Math.random() * validMoves.length)];
                     map[en.y][en.x] = 0;
                     en.x = move.nx;
                     en.y = move.ny;
-                    en.dx = move.dx;
-                    en.dy = move.dy;
 
                     if (move.isPlayer) {
                         map[en.y][en.x] = 7;
@@ -788,7 +608,6 @@
         function updatePhysics() {
             if (isPaused) return;
             let nextFalling = new Set();
-            let rockHit = false;
 
             for (let r = ROWS - 2; r >= 1; r--) {
                 for (let c = 1; c < COLS - 1; c++) {
@@ -801,11 +620,9 @@
                             map[r + 1][c] = item;
                             map[r][c] = 0;
                             nextFalling.add(`${r + 1},${c}`);
-                            if (map[r + 2] && map[r + 2][c] !== 0) rockHit = true;
                         } else if (below === 5 && fallingObjects.has(key)) {
                             map[r + 1][c] = item;
                             map[r][c] = 0;
-                            spawnParticles(c, r + 1, '#adb5bd', 15);
                             loseLife("سقطت عليك صخرة!");
                             return;
                         } else if (below === 7 && fallingObjects.has(key)) {
@@ -814,8 +631,7 @@
                             enemies = enemies.filter(e => !(e.x === c && e.y === r + 1));
                             score += 500;
                             updateUI();
-                            playSound('crush');
-                            spawnParticles(c, r + 1, '#e63946', 20);
+                            playSound('gem');
                         } else if (below === 3 || below === 4) {
                             if (map[r][c - 1] === 0 && map[r + 1][c - 1] === 0) {
                                 map[r][c - 1] = item;
@@ -830,9 +646,9 @@
                     }
                 }
             }
-            if (rockHit) playSound('rock');
             fallingObjects = nextFalling;
         }
+
         function loseLife(reason) {
             isPaused = true;
             clearInterval(physicsInterval);
@@ -851,14 +667,11 @@
                 title.innerText = "حاول مرة أخرى! 💥";
                 msg.innerText = `${reason} تبقى لديك ${lives} محاولات.`;
                 btn.innerText = "استمرار 🔄";
-                btn.onclick = () => {
-                    overlay.style.display = 'none';
-                    loadLevel(currentLevel);
-                };
+                btn.onclick = () => { overlay.style.display = 'none'; loadLevel(currentLevel); };
             } else {
                 saveHighScore(score);
                 title.innerText = "انتهت اللعبة! ☠️";
-                msg.innerText = `وصلت إلى المرحلة ${currentLevel + 1} | نتيجتك: ${score} نقطة.`;
+                msg.innerText = `وصلت للمرحلة ${currentLevel + 1} | نتيجتك: ${score}`;
                 btn.innerText = "العب من جديد 🎮";
                 btn.onclick = startGame;
             }
@@ -880,18 +693,15 @@
             const msg = document.getElementById('overlay-msg');
             const btn = document.getElementById('start-btn');
 
-            if (currentLevel < levels.length) {
+            if (currentLevel < MAX_LEVELS) {
                 title.innerText = `أحسنت! أنهيت المرحلة ${currentLevel} 🎉`;
-                msg.innerText = `مكافأة الوقت المتبقي: +${timeLeft * 10} نقطة.\nاستعد للمرحلة ${currentLevel + 1}!`;
+                msg.innerText = `مكافأة الوقت: +${timeLeft * 10} نقطة.`;
                 btn.innerText = "المرحلة التالية ⏭️";
-                btn.onclick = () => {
-                    overlay.style.display = 'none';
-                    loadLevel(currentLevel);
-                };
+                btn.onclick = () => { overlay.style.display = 'none'; loadLevel(currentLevel); };
             } else {
                 saveHighScore(score);
                 title.innerText = "أسطورة الكهوف! 🏆";
-                msg.innerText = `مبروك! أنهيت جميع المراحل الـ 10 بنجاح!\nمجموع نقاطك النهائي: ${score}`;
+                msg.innerText = `أنهيت الـ 10 مراحل بنجاح! نتيجتك: ${score}`;
                 btn.innerText = "العب مرة أخرى 🔄";
                 btn.onclick = startGame;
             }
@@ -903,25 +713,17 @@
             let scores = JSON.parse(localStorage.getItem('gemDiggerScores')) || [];
             scores.push({ score: newScore, date: new Date().toLocaleDateString('ar-EG') });
             scores.sort((a, b) => b.score - a.score);
-            scores = scores.slice(0, 5);
-            localStorage.setItem('gemDiggerScores', JSON.stringify(scores));
+            localStorage.setItem('gemDiggerScores', JSON.stringify(scores.slice(0, 5)));
             renderHighScores();
         }
 
         function renderHighScores() {
             const list = document.getElementById('high-scores-list');
             const scores = JSON.parse(localStorage.getItem('gemDiggerScores')) || [];
-            if (scores.length === 0) {
-                list.innerHTML = '<li>لا توجد نتائج مسجلة بعد. كن الأول!</li>';
-                return;
-            }
-            list.innerHTML = scores.map(s => `<li><strong>${s.score} نقطة</strong> - (${s.date})</li>`).join('');
+            list.innerHTML = scores.length ? scores.map(s => `<li><strong>${s.score} نقطة</strong> - (${s.date})</li>`).join('') : '<li>لا توجد نتائج بعد.</li>';
         }
 
-        let touchStartX = 0;
-        let touchStartY = 0;
-        const SWIPE_THRESHOLD = 22;
-
+        let touchStartX = 0, touchStartY = 0;
         document.addEventListener('touchstart', (e) => {
             if (e.target.tagName === 'BUTTON') return;
             touchStartX = e.touches[0].clientX;
@@ -931,27 +733,17 @@
         document.addEventListener('touchmove', (e) => {
             if (isPaused || e.target.tagName === 'BUTTON') return;
             e.preventDefault();
-
-            let touchX = e.touches[0].clientX;
-            let touchY = e.touches[0].clientY;
-            let dx = touchX - touchStartX;
-            let dy = touchY - touchStartY;
-
-            if (Math.abs(dx) > SWIPE_THRESHOLD || Math.abs(dy) > SWIPE_THRESHOLD) {
-                if (Math.abs(dx) > Math.abs(dy)) {
-                    movePlayer(dx > 0 ? 1 : -1, 0);
-                } else {
-                    movePlayer(0, dy > 0 ? 1 : -1);
-                }
-                touchStartX = touchX;
-                touchStartY = touchY;
+            let dx = e.touches[0].clientX - touchStartX;
+            let dy = e.touches[0].clientY - touchStartY;
+            if (Math.abs(dx) > 22 || Math.abs(dy) > 22) {
+                if (Math.abs(dx) > Math.abs(dy)) movePlayer(dx > 0 ? 1 : -1, 0);
+                else movePlayer(0, dy > 0 ? 1 : -1);
+                touchStartX = e.touches[0].clientX;
+                touchStartY = e.touches[0].clientY;
             }
         }, { passive: false });
 
         window.addEventListener('keydown', (e) => {
-            if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-                e.preventDefault();
-            }
             if (e.key === 'ArrowUp') movePlayer(0, -1);
             if (e.key === 'ArrowDown') movePlayer(0, 1);
             if (e.key === 'ArrowLeft') movePlayer(-1, 0);
@@ -959,7 +751,6 @@
         });
 
         renderHighScores();
-        draw();
     </script>
 </body>
 </html>
