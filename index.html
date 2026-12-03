@@ -486,11 +486,12 @@
         function initGlobalOnlinePresence() {
             if (!mqttClient) {
                 myClientId = "p_" + userData.username + "_" + Math.floor(Math.random() * 99999);
-                mqttClient = mqtt.connect("wss://test.mosquitto.org:8081/mqtt", {
-                    clientId: myClientId,
+                mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
+                    clientId: myId,
                     clean: true,
                     connectTimeout: 8000
                 });
+
 
                 mqttClient.on("connect", () => {
                     mqttClient.subscribe(PRESENCE_TOPIC);
