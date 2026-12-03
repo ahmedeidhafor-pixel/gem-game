@@ -5,7 +5,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>صائد الماس أونلاين | Diamond Hunter Arena</title>
-    <script src="https://unpkg.com"></script>
     <style>
         @import url('https://googleapis.com');
         * {
@@ -477,101 +476,99 @@
         // ================= [ الجزء 8 من 16 ] =================
         let gameMode = 'trip', isHost = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🧑‍🚀" };
-        let mqttClient = null, activeRoomTopic = null;
         let myClientId = null, isSearchingMatch = false, matched = false;
         let activePlayersMap = {}, presenceTimerStarted = false;
-        const LOBBY_TOPIC = "diamond-hunter-egypt-lobby-2026";
-        const PRESENCE_TOPIC = "diamond-hunter-egypt-presence-2026";
+        let activeRoomId = null, eventSource = null;
+        const CHANNEL_ID = "diamond-hunter-egypt-2026-live";
+
+        function publishSignal(payload) {
+            fetch(`https://ntfy.sh{CHANNEL_ID}`, {
+                method: "POST",
+                body: JSON.stringify(payload)
+            }).catch(() => {});
+        }
 
         function initGlobalOnlinePresence() {
-            if (!mqttClient) {
+            if (!myClientId) {
                 myClientId = "p_" + userData.username + "_" + Math.floor(Math.random() * 99999);
-                mqttClient = mqtt.connect("wss://broker.emqx.io:8084/mqtt", {
-                    clientId: myId,
-                    clean: true,
-                    connectTimeout: 8000
-                });
+            }
 
+            if (!eventSource) {
+                eventSource = new EventSource(`https://ntfy.sh{CHANNEL_ID}/sse`);
 
-                mqttClient.on("connect", () => {
-                    mqttClient.subscribe(PRESENCE_TOPIC);
-                    mqttClient.subscribe(LOBBY_TOPIC);
+                eventSource.onopen = () => {
                     if (isSearchingMatch) {
                         document.getElementById('match-status').innerText = "متصل أونلاين ✅ في انتظار خصم حقيقي...";
                     }
-                });
+                    publishSignal({ type: "ping", id: myClientId, name: userData.username });
+                };
 
-                mqttClient.on("message", (topic, message) => {
+                eventSource.onmessage = (event) => {
                     try {
-                        const data = JSON.parse(message.toString());
+                        const wrapper = JSON.parse(event.data);
+                        if (!wrapper.message) return;
+                        const data = JSON.parse(wrapper.message);
 
-                        if (topic === PRESENCE_TOPIC) {
+                        if (data.type === "ping") {
                             activePlayersMap[data.id] = Date.now();
                             updateOnlineCounterUI();
                         }
-                        else if (topic === LOBBY_TOPIC && isSearchingMatch && !matched) {
-                            if (data.type === "seek" && data.id !== myClientId) {
-                                matched = true;
-                                isSearchingMatch = false;
-                                isHost = false;
-                                rival.name = data.name;
-                                rival.emoji = "🧑‍🚀";
-                                activeRoomTopic = "diamond-room-" + data.id + "-" + myClientId;
+                        else if (data.type === "seek" && isSearchingMatch && !matched && data.id !== myClientId) {
+                            matched = true;
+                            isSearchingMatch = false;
+                            isHost = false;
+                            rival.name = data.name;
+                            rival.emoji = "🧑‍🚀";
+                            activeRoomId = "room_" + data.id + "_" + myClientId;
 
-                                mqttClient.subscribe(activeRoomTopic);
-                                mqttClient.publish(LOBBY_TOPIC, JSON.stringify({
-                                    type: "accept",
-                                    targetId: data.id,
-                                    guestId: myClientId,
-                                    guestName: userData.username,
-                                    room: activeRoomTopic,
-                                    seed: data.seed
-                                }));
-                                joinPvPRoom(data.seed);
-                            } else if (data.type === "accept" && data.targetId === myClientId) {
-                                matched = true;
-                                isSearchingMatch = false;
-                                isHost = true;
-                                rival.name = data.guestName;
-                                rival.emoji = "🧑‍🚀";
-                                activeRoomTopic = data.room;
-
-                                mqttClient.subscribe(activeRoomTopic);
-                                joinPvPRoom(data.seed);
-                            }
+                            publishSignal({
+                                type: "accept",
+                                targetId: data.id,
+                                guestId: myClientId,
+                                guestName: userData.username,
+                                room: activeRoomId,
+                                seed: data.seed
+                            });
+                            joinPvPRoom(data.seed);
                         }
-                        else if (topic === activeRoomTopic && data.sender !== myClientId) {
-                            if (data.type === "sync") {
-                                rival.x = data.x;
-                                rival.y = data.y;
-                                rival.gems = data.gems;
-                                document.getElementById('hud-rival-gems').innerText = rival.gems;
-                                if (data.frozen > playerFrozenUntil) playerFrozenUntil = data.frozen;
-                            }
+                        else if (data.type === "accept" && isSearchingMatch && !matched && data.targetId === myClientId) {
+                            matched = true;
+                            isSearchingMatch = false;
+                            isHost = true;
+                            rival.name = data.guestName;
+                            rival.emoji = "🧑‍🚀";
+                            activeRoomId = data.room;
+                            joinPvPRoom(data.seed);
+                        }
+                        else if (data.type === "sync" && data.room === activeRoomId && data.sender !== myClientId) {
+                            rival.x = data.x;
+                            rival.y = data.y;
+                            rival.gems = data.gems;
+                            document.getElementById('hud-rival-gems').innerText = rival.gems;
+                            if (data.frozen > playerFrozenUntil) playerFrozenUntil = data.frozen;
                         }
                     } catch (e) {}
-                });
+                };
             }
 
             if (!presenceTimerStarted) {
                 presenceTimerStarted = true;
                 setInterval(() => {
-                    if (mqttClient && mqttClient.connected) {
-                        activePlayersMap[myClientId] = Date.now();
-                        mqttClient.publish(PRESENCE_TOPIC, JSON.stringify({ id: myClientId, name: userData.username }));
+                    activePlayersMap[myClientId] = Date.now();
+                    publishSignal({ type: "ping", id: myClientId, name: userData.username });
 
-                        if (isSearchingMatch && !matched) {
-                            mqttClient.publish(LOBBY_TOPIC, JSON.stringify({
-                                type: "seek",
-                                id: myClientId,
-                                name: userData.username,
-                                seed: window.currentMatchSeed
-                            }));
-                        }
+                    if (isSearchingMatch && !matched) {
+                        publishSignal({
+                            type: "seek",
+                            id: myClientId,
+                            name: userData.username,
+                            seed: window.currentMatchSeed
+                        });
                     }
+
                     const now = Date.now();
                     for (let id in activePlayersMap) {
-                        if (now - activePlayersMap[id] > 7000) delete activePlayersMap[id];
+                        if (now - activePlayersMap[id] > 8000) delete activePlayersMap[id];
                     }
                     updateOnlineCounterUI();
                 }, 2500);
@@ -599,12 +596,7 @@
             isSearchingMatch = true;
             window.currentMatchSeed = Math.floor(Math.random() * 99999);
             initGlobalOnlinePresence();
-
-            if (mqttClient && mqttClient.connected) {
-                document.getElementById('match-status').innerText = "متصل أونلاين ✅ في انتظار خصم حقيقي...";
-            } else {
-                document.getElementById('match-status').innerText = "جاري الاتصال بسيرفر الأونلاين...";
-            }
+            document.getElementById('match-status').innerText = "متصل أونلاين ✅ في انتظار خصم حقيقي...";
         }
 
         function cancelMatchmaking() {
@@ -620,15 +612,16 @@
         }
 
         function syncPvPState() {
-            if (gameMode !== 'pvp' || !mqttClient || !mqttClient.connected || !activeRoomTopic) return;
-            mqttClient.publish(activeRoomTopic, JSON.stringify({
+            if (gameMode !== 'pvp' || !activeRoomId) return;
+            publishSignal({
                 type: "sync",
+                room: activeRoomId,
                 sender: myClientId,
                 x: player.x,
                 y: player.y,
                 gems: gemsCollected,
                 frozen: rival.frozenUntil
-            }));
+            });
         }
         // ================= [ الجزء 9 من 16 ] =================
         const canvas = document.getElementById('gameCanvas');
@@ -1078,7 +1071,7 @@
                     }
                 }
             }
-        // ================= [ الجزء 14 من 16 ] =================
+        // ================= [ الجزء 14 - أ ] =================
             if (gameMode === 'pvp') {
                 let rx = rival.x * TILE_SIZE - camX + 22, ry = rival.y * TILE_SIZE - camY + 24;
                 ctx.font = '30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
@@ -1095,7 +1088,7 @@
                 ctx.stroke();
                 if (b.alpha <= 0) freezeBeams.splice(i, 1);
             }
-
+        // ================= [ الجزء 14 - ب ] =================
             for (let i = particles.length - 1; i >= 0; i--) {
                 let p = particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.05;
                 ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
