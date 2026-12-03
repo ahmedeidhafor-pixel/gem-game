@@ -474,113 +474,52 @@
                 `).join('');
         }
         // ================= [ الجزء 8 من 16 ] =================
+              // ================= [ الجزء 8 من 16 ] =================
         let gameMode = 'trip', isHost = false;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🧑‍🚀" };
         let myClientId = null, isSearchingMatch = false, matched = false;
-        let activePlayersMap = {}, presenceTimerStarted = false;
-        let activeRoomId = null, eventSource = null;
-        const CHANNEL_ID = "diamond-hunter-egypt-2026-live";
-
-        function publishSignal(payload) {
-            fetch(`https://ntfy.sh{CHANNEL_ID}`, {
-                method: "POST",
-                body: JSON.stringify(payload)
-            }).catch(() => {});
-        }
+        let activeRoomId = null, onlineLoopStarted = false;
+        const WORKER_API = "https://workers.dev";
 
         function initGlobalOnlinePresence() {
             if (!myClientId) {
                 myClientId = "p_" + userData.username + "_" + Math.floor(Math.random() * 99999);
             }
-
-            if (!eventSource) {
-                eventSource = new EventSource(`https://ntfy.sh{CHANNEL_ID}/sse`);
-
-                eventSource.onopen = () => {
-                    if (isSearchingMatch) {
-                        document.getElementById('match-status').innerText = "متصل أونلاين ✅ في انتظار خصم حقيقي...";
-                    }
-                    publishSignal({ type: "ping", id: myClientId, name: userData.username });
-                };
-
-                eventSource.onmessage = (event) => {
+            if (!onlineLoopStarted) {
+                onlineLoopStarted = true;
+                setInterval(async () => {
                     try {
-                        const wrapper = JSON.parse(event.data);
-                        if (!wrapper.message) return;
-                        const data = JSON.parse(wrapper.message);
+                        const res = await fetch(WORKER_API, {
+                            method: "POST",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({
+                                action: "ping",
+                                id: myClientId,
+                                name: userData.username,
+                                seeking: isSearchingMatch && !matched,
+                                seed: window.currentMatchSeed || 12345
+                            })
+                        });
+                        const data = await res.json();
+                        const count = Math.max(1, data.onlineCount || 1);
+                        const menuEl = document.getElementById('online-count-menu');
+                        const matchEl = document.getElementById('online-count-match');
+                        if (menuEl) menuEl.innerText = count;
+                        if (matchEl) matchEl.innerText = count;
 
-                        if (data.type === "ping") {
-                            activePlayersMap[data.id] = Date.now();
-                            updateOnlineCounterUI();
-                        }
-                        else if (data.type === "seek" && isSearchingMatch && !matched && data.id !== myClientId) {
+                        if (isSearchingMatch && !matched && data.roomId && data.room) {
                             matched = true;
                             isSearchingMatch = false;
-                            isHost = false;
-                            rival.name = data.name;
+                            activeRoomId = data.roomId;
+                            const isP1 = data.room.p1.id === myClientId;
+                            const rivalObj = isP1 ? data.room.p2 : data.room.p1;
+                            rival.name = rivalObj.name;
                             rival.emoji = "🧑‍🚀";
-                            activeRoomId = "room_" + data.id + "_" + myClientId;
-
-                            publishSignal({
-                                type: "accept",
-                                targetId: data.id,
-                                guestId: myClientId,
-                                guestName: userData.username,
-                                room: activeRoomId,
-                                seed: data.seed
-                            });
-                            joinPvPRoom(data.seed);
-                        }
-                        else if (data.type === "accept" && isSearchingMatch && !matched && data.targetId === myClientId) {
-                            matched = true;
-                            isSearchingMatch = false;
-                            isHost = true;
-                            rival.name = data.guestName;
-                            rival.emoji = "🧑‍🚀";
-                            activeRoomId = data.room;
-                            joinPvPRoom(data.seed);
-                        }
-                        else if (data.type === "sync" && data.room === activeRoomId && data.sender !== myClientId) {
-                            rival.x = data.x;
-                            rival.y = data.y;
-                            rival.gems = data.gems;
-                            document.getElementById('hud-rival-gems').innerText = rival.gems;
-                            if (data.frozen > playerFrozenUntil) playerFrozenUntil = data.frozen;
+                            joinPvPRoom(data.room.seed);
                         }
                     } catch (e) {}
-                };
+                }, 1500);
             }
-
-            if (!presenceTimerStarted) {
-                presenceTimerStarted = true;
-                setInterval(() => {
-                    activePlayersMap[myClientId] = Date.now();
-                    publishSignal({ type: "ping", id: myClientId, name: userData.username });
-
-                    if (isSearchingMatch && !matched) {
-                        publishSignal({
-                            type: "seek",
-                            id: myClientId,
-                            name: userData.username,
-                            seed: window.currentMatchSeed
-                        });
-                    }
-
-                    const now = Date.now();
-                    for (let id in activePlayersMap) {
-                        if (now - activePlayersMap[id] > 8000) delete activePlayersMap[id];
-                    }
-                    updateOnlineCounterUI();
-                }, 2500);
-            }
-        }
-
-        function updateOnlineCounterUI() {
-            const count = Math.max(1, Object.keys(activePlayersMap).length);
-            const menuEl = document.getElementById('online-count-menu');
-            const matchEl = document.getElementById('online-count-match');
-            if (menuEl) menuEl.innerText = count;
-            if (matchEl) matchEl.innerText = count;
         }
 
         function startTripMode() {
@@ -594,9 +533,10 @@
             openScreen('matchmaking-screen');
             matched = false;
             isSearchingMatch = true;
+            activeRoomId = null;
             window.currentMatchSeed = Math.floor(Math.random() * 99999);
             initGlobalOnlinePresence();
-            document.getElementById('match-status').innerText = "متصل أونلاين ✅ في انتظار خصم حقيقي...";
+            document.getElementById('match-status').innerText = "متصل بالسيرفر ✅ في انتظار خصم حقيقي...";
         }
 
         function cancelMatchmaking() {
@@ -611,18 +551,33 @@
             initGameSession(pvpLvl, seed);
         }
 
-        function syncPvPState() {
+        async function syncPvPState() {
             if (gameMode !== 'pvp' || !activeRoomId) return;
-            publishSignal({
-                type: "sync",
-                room: activeRoomId,
-                sender: myClientId,
-                x: player.x,
-                y: player.y,
-                gems: gemsCollected,
-                frozen: rival.frozenUntil
-            });
+            try {
+                const res = await fetch(WORKER_API, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        action: "sync",
+                        roomId: activeRoomId,
+                        id: myClientId,
+                        x: player.x,
+                        y: player.y,
+                        gems: gemsCollected,
+                        frozen: rival.frozenUntil
+                    })
+                });
+                const data = await res.json();
+                if (data.rival) {
+                    rival.x = data.rival.x;
+                    rival.y = data.rival.y;
+                    rival.gems = data.rival.gems;
+                    document.getElementById('hud-rival-gems').innerText = rival.gems;
+                    if (data.rival.frozen > playerFrozenUntil) playerFrozenUntil = data.rival.frozen;
+                }
+            } catch (e) {}
         }
+
         // ================= [ الجزء 9 من 16 ] =================
         const canvas = document.getElementById('gameCanvas');
         const ctx = canvas.getContext('2d');
