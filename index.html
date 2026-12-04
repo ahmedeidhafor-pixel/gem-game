@@ -871,6 +871,10 @@
             freezeBeams.push({ x: player.x, y: player.y, radius: 10, alpha: 1 });
         }
         // ================= [ الجزء 11 من 16 ] =================
+        
+                    // ================= [ الجزء 11 من 16 ] =================
+        let playerAnim = { dirX: 1, dirY: 0, walkStep: 0, digTimer: 0, digX: 0, digY: 0 };
+
         function updateCamera() {
             let px = player.x * TILE_SIZE + TILE_SIZE / 2;
             let py = player.y * TILE_SIZE + TILE_SIZE / 2;
@@ -887,11 +891,20 @@
 
         function spawnParticles(x, y, color, count = 10) {
             for (let i = 0; i < count; i++) {
-                particles.push({ x: x * TILE_SIZE + 22, y: y * TILE_SIZE + 22, vx: (Math.random()-0.5)*6, vy: (Math.random()-0.5)*6, life: 1, color });
+                particles.push({
+                    x: x * TILE_SIZE + 22,
+                    y: y * TILE_SIZE + 22,
+                    vx: (Math.random() - 0.5) * 7,
+                    vy: (Math.random() - 0.5) * 7 - 1.5,
+                    size: 2 + Math.random() * 3.5,
+                    life: 1,
+                    color
+                });
             }
         }
 
         function handlePlayerHit(reason, instantKill = false) {
+            if (navigator.vibrate) navigator.vibrate([80, 40, 80]);
             if (!instantKill && helmetHP > 1) {
                 helmetHP--;
                 playSound('shield');
@@ -919,6 +932,10 @@
 
         function movePlayer(dx, dy) {
             if (isPaused || Date.now() < playerFrozenUntil) return;
+            if (dx !== 0) playerAnim.dirX = dx;
+            playerAnim.dirY = dy;
+            playerAnim.walkStep += 1;
+
             let nx = player.x + dx, ny = player.y + dy;
             if (nx < 0 || nx >= MAP_COLS || ny < 0 || ny >= MAP_ROWS) return;
             let target = map[ny][nx];
@@ -926,15 +943,30 @@
             if (target === 2) return;
             if (target === 10) { handlePlayerHit("سقطت في المياه السامة! 💧", true); return; }
             if (target === 3) {
-                if (dy === 0 && map[ny][nx + dx] === 0) { map[ny][nx + dx] = 3; playSound('dig'); }
-                else return;
+                if (dy === 0 && map[ny][nx + dx] === 0) {
+                    map[ny][nx + dx] = 3;
+                    playSound('dig');
+                    screenShake = 4;
+                    if (navigator.vibrate) navigator.vibrate(25);
+                } else return;
             }
             if (target === 7) { handlePlayerHit("أمسك بك الوحش! 👾", true); return; }
 
-            if (target === 1) { playSound('dig'); spawnParticles(nx, ny, '#d97706', 6); }
+            if (target === 1) {
+                playSound('dig');
+                screenShake = 3;
+                playerAnim.digTimer = 10;
+                playerAnim.digX = nx;
+                playerAnim.digY = ny;
+                if (navigator.vibrate) navigator.vibrate(20);
+                spawnParticles(nx, ny, '#b45309', 8);
+                spawnParticles(nx, ny, '#78350f', 5);
+            }
             if (target === 4) {
                 playSound('gem');
+                if (navigator.vibrate) navigator.vibrate([30, 30, 50]);
                 spawnParticles(nx, ny, '#00f5d4', 14);
+                spawnParticles(nx, ny, '#ffffff', 6);
                 gemsCollected++;
                 userData.gems++;
                 if (gemsCollected >= totalGems) exitOpen = true;
@@ -964,6 +996,7 @@
             updateHUD();
             syncPvPState();
         }
+
         // ================= [ الجزء 12 من 16 ] =================
     
                     // ================= [ الجزء 12 من 16 ] =================
@@ -1044,14 +1077,179 @@
         }
 
         // ================= [ الجزء 13 من 16 ] =================
+           // ================= [ الجزء 13 من 16 ] =================
+        function drawRealisticHuman(ctx, x, y, charId, isFrozen, anim) {
+            ctx.save();
+            ctx.translate(x + 22, y + 22);
+
+            if (isFrozen) {
+                ctx.fillStyle = 'rgba(0, 245, 212, 0.45)';
+                ctx.strokeStyle = '#ffffff';
+                ctx.lineWidth = 2;
+                ctx.fillRect(-16, -20, 32, 40);
+                ctx.strokeRect(-16, -20, 32, 40);
+                ctx.restore();
+                return;
+            }
+
+            if (anim.dirX < 0) ctx.scale(-1, 1);
+
+            let swing = Math.sin(anim.walkStep * 1.8) * 5;
+            let breathe = Math.sin(animTick * 0.5) * 1;
+
+            let suitColor = '#2563eb';
+            let helmetColor = '#facc15';
+            if (charId === 'silver') { suitColor = '#475569'; helmetColor = '#e2e8f0'; }
+            else if (charId === 'gold') { suitColor = '#b45309'; helmetColor = '#fbbf24'; }
+            else if (charId === 'freezer') { suitColor = '#0284c7'; helmetColor = '#38bdf8'; }
+
+            ctx.fillStyle = 'rgba(0,0,0,0.4)';
+            ctx.beginPath();
+            ctx.ellipse(0, 18, 11, 4, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.strokeStyle = '#1e293b';
+            ctx.lineWidth = 4.5;
+            ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(-2, 7); ctx.lineTo(-4 - swing, 17); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(2, 7); ctx.lineTo(4 + swing, 17); ctx.stroke();
+
+            ctx.fillStyle = suitColor;
+            ctx.beginPath();
+            ctx.roundRect(-7, -5 + breathe, 14, 14, 4);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.fillRect(-7, 4 + breathe, 14, 3);
+
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.arc(0, -10 + breathe, 6.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(3, -10 + breathe, 1.2, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = helmetColor;
+            ctx.beginPath();
+            ctx.arc(0, -12 + breathe, 7.5, Math.PI, 0);
+            ctx.fill();
+            ctx.fillRect(-8, -13 + breathe, 17, 2.5);
+
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(5, -16 + breathe, 3.5, 3.5);
+
+            ctx.save();
+            ctx.translate(1, -2 + breathe);
+            let digAngle = anim.digTimer > 0 ? Math.sin(anim.digTimer * 0.6) * 1.4 : (swing * 0.08);
+            ctx.rotate(digAngle);
+
+            ctx.strokeStyle = '#92400e';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(14, -6); ctx.stroke();
+
+            ctx.strokeStyle = '#cbd5e1';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.arc(11, -5, 7, -0.8, 1.1);
+            ctx.stroke();
+
+            ctx.strokeStyle = '#fed7aa';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath(); ctx.moveTo(-1, 0); ctx.lineTo(6, -2); ctx.stroke();
+            ctx.restore();
+
+            ctx.restore();
+        }
+
+        function drawRealisticDiamond(ctx, x, y) {
+            ctx.save();
+            let pulse = Math.sin(animTick * 0.8 + x) * 1.5;
+            ctx.translate(x + 22, y + 22);
+
+            ctx.shadowColor = '#00f5d4';
+            ctx.shadowBlur = 12 + pulse * 2;
+
+            let grad = ctx.createLinearGradient(-12, -14, 12, 14);
+            grad.addColorStop(0, '#e0fbfc');
+            grad.addColorStop(0.4, '#00f5d4');
+            grad.addColorStop(1, '#0077b6');
+
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(0, -15 - pulse * 0.5);
+            ctx.lineTo(14 + pulse * 0.5, -3);
+            ctx.lineTo(0, 15 + pulse * 0.5);
+            ctx.lineTo(-14 - pulse * 0.5, -3);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.shadowBlur = 0;
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.beginPath();
+            ctx.moveTo(0, -15);
+            ctx.lineTo(7, -3);
+            ctx.lineTo(0, 2);
+            ctx.lineTo(-7, -3);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-6, -8); ctx.lineTo(-2, -8);
+            ctx.moveTo(-4, -10); ctx.lineTo(-4, -6);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        function drawRealisticBoulder(ctx, x, y) {
+            ctx.save();
+            ctx.translate(x + 22, y + 22);
+
+            let rockGrad = ctx.createRadialGradient(-5, -6, 3, 0, 0, 19);
+            rockGrad.addColorStop(0, '#cbd5e1');
+            rockGrad.addColorStop(0.5, '#64748b');
+            rockGrad.addColorStop(1, '#1e293b');
+
+            ctx.fillStyle = rockGrad;
+            ctx.beginPath();
+            ctx.moveTo(-10, -15);
+            ctx.lineTo(6, -17);
+            ctx.lineTo(17, -7);
+            ctx.lineTo(15, 10);
+            ctx.lineTo(4, 17);
+            ctx.lineTo(-12, 14);
+            ctx.lineTo(-17, 0);
+            ctx.closePath();
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(-6, -5); ctx.lineTo(2, 0); ctx.lineTo(8, -4);
+            ctx.moveTo(2, 0); ctx.lineTo(0, 9);
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
         function renderLoop() {
             animTick += 0.1;
+            if (playerAnim.digTimer > 0) playerAnim.digTimer--;
+
             ctx.save();
             if (screenShake > 0) {
                 ctx.translate((Math.random()-0.5)*screenShake, (Math.random()-0.5)*screenShake);
                 screenShake *= 0.85; if (screenShake < 0.5) screenShake = 0;
             }
             ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            ctx.fillStyle = '#0c0a09';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
 
             const charObj = CHARACTERS.find(c => c.id === userData.selectedChar) || CHARACTERS[0];
             let startCol = Math.max(0, Math.floor(camX / TILE_SIZE));
@@ -1062,36 +1260,65 @@
             for (let r = startRow; r < endRow; r++) {
                 for (let c = startCol; c < endCol; c++) {
                     let x = c * TILE_SIZE - camX, y = r * TILE_SIZE - camY, tile = map[r][c];
-                    if (tile === 1) { ctx.fillStyle = '#9c4221'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE); ctx.fillStyle = '#7b341e'; ctx.fillRect(x+7, y+7, 5, 5); }
-                    else if (tile === 2) { ctx.fillStyle = '#1e293b'; ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE); ctx.strokeStyle = '#38bdf8'; ctx.strokeRect(x+2, y+2, TILE_SIZE-4, TILE_SIZE-4); }
-                    else if (tile === 3) { ctx.fillStyle = '#94a3b8'; ctx.beginPath(); ctx.arc(x+22, y+22, 17, 0, Math.PI*2); ctx.fill(); }
-                    else if (tile === 4) { ctx.fillStyle = '#00f5d4'; ctx.beginPath(); ctx.moveTo(x+22, y+6); ctx.lineTo(x+38, y+22); ctx.lineTo(x+22, y+38); ctx.lineTo(x+6, y+22); ctx.closePath(); ctx.fill(); }
+                    if (tile === 1) {
+                        ctx.fillStyle = '#78350f';
+                        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                        ctx.fillStyle = '#92400e';
+                        ctx.fillRect(x + 2, y + 2, TILE_SIZE - 4, TILE_SIZE - 4);
+                        let seed = (r * 31 + c * 17) % 10;
+                        ctx.fillStyle = '#451a03';
+                        ctx.fillRect(x + 6 + seed, y + 8, 4, 4);
+                        ctx.fillStyle = '#b45309';
+                        ctx.fillRect(x + 24 - seed, y + 26, 5, 3);
+                    }
+                    else if (tile === 2) {
+                        ctx.fillStyle = '#1e293b';
+                        ctx.fillRect(x, y, TILE_SIZE, TILE_SIZE);
+                        ctx.fillStyle = '#334155';
+                        ctx.fillRect(x + 3, y + 3, TILE_SIZE - 6, (TILE_SIZE / 2) - 4);
+                        ctx.fillRect(x + 3, y + (TILE_SIZE / 2) + 1, TILE_SIZE - 6, (TILE_SIZE / 2) - 4);
+                        ctx.strokeStyle = '#0f172a';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x + 1, y + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+                    }
+                    else if (tile === 3) {
+                        drawRealisticBoulder(ctx, x, y);
+                    }
+                    else if (tile === 4) {
+                        drawRealisticDiamond(ctx, x, y);
+                    }
                     else if (tile === 5) {
-                        ctx.font = '30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        ctx.fillText(Date.now() < playerFrozenUntil ? '🧊' : charObj.emoji, x+22, y+24);
+                        drawRealisticHuman(ctx, x, y, charObj.id, Date.now() < playerFrozenUntil, playerAnim);
                     }
                     else if (tile === 6 && gameMode === 'trip') {
-                        ctx.fillStyle = exitOpen ? '#10b981' : '#334155'; ctx.fillRect(x+4, y+4, TILE_SIZE-8, TILE_SIZE-4);
-                        ctx.font = '24px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        ctx.fillText(exitOpen ? '🚪' : '🔒', x+22, y+24);
+                        ctx.fillStyle = exitOpen ? '#059669' : '#1e293b';
+                        ctx.fillRect(x + 4, y + 2, TILE_SIZE - 8, TILE_SIZE - 2);
+                        ctx.strokeStyle = exitOpen ? '#34d399' : '#64748b';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(x + 4, y + 2, TILE_SIZE - 8, TILE_SIZE - 2);
+                        ctx.font = '22px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                        ctx.fillText(exitOpen ? '🚪' : '🔒', x + 22, y + 24);
                     }
                     else if (tile === 7) {
                         let eObj = enemies.find(e => e.x === c && e.y === r);
                         let frozen = eObj && Date.now() < eObj.frozenUntil;
                         ctx.font = '30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                        ctx.fillText(frozen ? '🧊' : '👾', x+22, y+24);
+                        ctx.fillText(frozen ? '🧊' : '👾', x + 22, y + 24);
                     }
                     else if (tile === 10) {
                         let wave = Math.sin(animTick + c) * 3;
-                        ctx.fillStyle = 'rgba(0, 180, 216, 0.85)'; ctx.fillRect(x, y+3+wave, TILE_SIZE, TILE_SIZE-3-wave);
+                        let waterGrad = ctx.createLinearGradient(x, y, x, y + TILE_SIZE);
+                        waterGrad.addColorStop(0, 'rgba(56, 189, 248, 0.9)');
+                        waterGrad.addColorStop(1, 'rgba(3, 105, 161, 0.95)');
+                        ctx.fillStyle = waterGrad;
+                        ctx.fillRect(x, y + 3 + wave, TILE_SIZE, TILE_SIZE - 3 - wave);
                     }
                 }
             }
         // ================= [ الجزء 14 - أ ] =================
             if (gameMode === 'pvp') {
-                let rx = rival.x * TILE_SIZE - camX + 22, ry = rival.y * TILE_SIZE - camY + 24;
-                ctx.font = '30px Arial'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-                ctx.fillText(Date.now() < rival.frozenUntil ? '🧊' : rival.emoji, rx, ry);
+                let rx = rival.x * TILE_SIZE - camX, ry = rival.y * TILE_SIZE - camY;
+                drawRealisticHuman(ctx, rx, ry, 'freezer', Date.now() < rival.frozenUntil, { dirX: 1, walkStep: animTick, digTimer: 0 });
             }
 
             for (let i = freezeBeams.length - 1; i >= 0; i--) {
@@ -1106,24 +1333,34 @@
             }
         // ================= [ الجزء 14 - ب ] =================
             for (let i = particles.length - 1; i >= 0; i--) {
-                let p = particles[i]; p.x += p.vx; p.y += p.vy; p.life -= 0.05;
-                ctx.globalAlpha = Math.max(0, p.life); ctx.fillStyle = p.color;
-                ctx.fillRect(p.x - camX, p.y - camY, 4, 4);
+                let p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vy += 0.25;
+                p.life -= 0.045;
+                ctx.globalAlpha = Math.max(0, p.life);
+                ctx.fillStyle = p.color;
+                ctx.fillRect(p.x - camX, p.y - camY, p.size || 4, p.size || 4);
                 if (p.life <= 0) particles.splice(i, 1);
             }
             ctx.globalAlpha = 1;
 
             if (isDarkLevel) {
-                let px = player.x * TILE_SIZE - camX + 22, py = player.y * TILE_SIZE - camY + 22;
-                let darkGrad = ctx.createRadialGradient(px, py, 60, px, py, 190);
-                darkGrad.addColorStop(0, 'rgba(0,0,0,0)'); darkGrad.addColorStop(1, 'rgba(5,5,12,0.96)');
-                ctx.fillStyle = darkGrad; ctx.fillRect(0, 0, canvas.width, canvas.height);
+                let px = player.x * TILE_SIZE - camX + 22 + (playerAnim.dirX * 15);
+                let py = player.y * TILE_SIZE - camY + 22 + (playerAnim.dirY * 15);
+                let darkGrad = ctx.createRadialGradient(px, py, 55, px, py, 210);
+                darkGrad.addColorStop(0, 'rgba(0,0,0,0)');
+                darkGrad.addColorStop(0.6, 'rgba(5,5,12,0.65)');
+                darkGrad.addColorStop(1, 'rgba(5,5,12,0.97)');
+                ctx.fillStyle = darkGrad;
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
             }
 
             if (showMinimap) drawFixedMinimap();
             ctx.restore();
             if (!isPaused) renderLoopId = requestAnimationFrame(renderLoop);
         }
+
         // ================= [ الجزء 15 من 16 ] =================
                 // ================= [ الجزء 15 من 16 ] =================
         function drawFixedMinimap() {
