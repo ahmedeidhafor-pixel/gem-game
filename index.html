@@ -6,8 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>صائد الماس أونلاين | Diamond Hunter Arena</title>
     <style>
-        @import url('https://googleapis.com');
-        * {
+     @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+
+  * {
             box-sizing: border-box;
             user-select: none;
             -webkit-user-select: none;
@@ -298,7 +299,7 @@
             <button class="btn btn-dark" style="max-width:260px;" onclick="exitToMenu()">القائمة الرئيسية 🏠</button>
         </div>
     </div>
-    <script src="https://jsdelivr.net"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
         // ================= [ الجزء 6 من 16 ] =================
         let currentUser = null;
@@ -476,9 +477,7 @@
         }
         // ================= [ الجزء 8 من 16 ] =================
               // ================= [ الجزء 8 من 16 ] =================
-        
-        // ================= [ الجزء 8 من 16 - ربط Supabase ] =================
-        const SUPABASE_URL = "https://supabase.co";
+        const SUPABASE_URL = "https://tgdikrydcaipmhdqxvon.supabase.co";
         const SUPABASE_KEY = "sb_publishable_WYRy1K4FcueeQXONUonyjQ_bvqAvu8P";
         const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
@@ -608,16 +607,29 @@
                     .single();
 
                 if (room) {
-                    rival.x = amIPlayer1 ? room.p2_x : room.p1_x;
-                    rival.y = amIPlayer1 ? room.p2_y : room.p1_y;
-                    rival.gems = amIPlayer1 ? room.p2_gems : room.p1_gems;
+                    const rx = amIPlayer1 ? room.p2_x : room.p1_x;
+                    const ry = amIPlayer1 ? room.p2_y : room.p1_y;
+                    if (rx !== null && ry !== null) {
+                        rival.x = rx;
+                        rival.y = ry;
+                    }
+                    rival.gems = (amIPlayer1 ? room.p2_gems : room.p1_gems) || 0;
                     const myFrozen = amIPlayer1 ? room.p1_frozen : room.p2_frozen;
 
                     document.getElementById('hud-rival-gems').innerText = rival.gems;
                     if (myFrozen > playerFrozenUntil) playerFrozenUntil = myFrozen;
+
+                    if (map[rival.y] && map[rival.y][rival.x] === 4) {
+                        map[rival.y][rival.x] = 0;
+                    }
+                    if (rival.gems >= Math.ceil(totalGems / 2) || room.status === 'finished') {
+                        finishPvPMatch();
+                        return;
+                    }
                 }
             } catch (e) {}
         }
+
 
         // ================= [ الجزء 9 من 16 ] =================
         const canvas = document.getElementById('gameCanvas');
@@ -951,10 +963,15 @@
             syncPvPState();
         }
         // ================= [ الجزء 12 من 16 ] =================
+    
+                    // ================= [ الجزء 12 من 16 ] =================
         function finishPvPMatch() {
             if (isPaused) return;
             isPaused = true;
             clearIntervals();
+            if (activeRoomId) {
+                sb.from('rooms').update({ status: 'finished' }).eq('id', activeRoomId);
+            }
             const iWon = gemsCollected >= rival.gems;
             if (iWon) {
                 playSound('win');
@@ -1023,6 +1040,7 @@
                 map[w.r][w.c] = 10;
             }
         }
+
         // ================= [ الجزء 13 من 16 ] =================
         function renderLoop() {
             animTick += 0.1;
