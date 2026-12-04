@@ -567,11 +567,11 @@
                         }, 1200);
                     }
                 }
-            } catch (err) {
+            }             } catch (err) {
                 console.error(err);
-                document.getElementById('match-status').innerText = "خطأ في الاتصال بـ Supabase ❌ تأكد من الإنترنت";
+                document.getElementById('match-status').innerText = "خطأ: " + (err.message || JSON.stringify(err));
             }
-        }
+        
 
         async function cancelMatchmaking() {
             isSearchingMatch = false;
