@@ -298,6 +298,7 @@
             <button class="btn btn-dark" style="max-width:260px;" onclick="exitToMenu()">القائمة الرئيسية 🏠</button>
         </div>
     </div>
+    <script src="https://jsdelivr.net"></script>
     <script>
         // ================= [ الجزء 6 من 16 ] =================
         let currentUser = null;
@@ -475,51 +476,23 @@
         }
         // ================= [ الجزء 8 من 16 ] =================
               // ================= [ الجزء 8 من 16 ] =================
-        let gameMode = 'trip', isHost = false;
+        
+        // ================= [ الجزء 8 من 16 - ربط Supabase ] =================
+        const SUPABASE_URL = "https://supabase.co";
+        const SUPABASE_KEY = "sb_publishable_WYRy1K4FcueeQXONUonyjQ_bvqAvu8P";
+        const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        let gameMode = 'trip', amIPlayer1 = true;
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🧑‍🚀" };
         let myClientId = null, isSearchingMatch = false, matched = false;
-        let activeRoomId = null, onlineLoopStarted = false;
-        const WORKER_API = "https://shiny-hill-9c98.ahmedeidhafor.workers.dev";
+        let activeRoomId = null, searchLoop = null, pvpSyncLoop = null;
 
         function initGlobalOnlinePresence() {
             if (!myClientId) {
                 myClientId = "p_" + userData.username + "_" + Math.floor(Math.random() * 99999);
             }
-            if (!onlineLoopStarted) {
-                onlineLoopStarted = true;
-                setInterval(async () => {
-                    try {
-                        const res = await fetch(WORKER_API, {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({
-                                action: "ping",
-                                id: myClientId,
-                                name: userData.username,
-                                seeking: isSearchingMatch && !matched,
-                                seed: window.currentMatchSeed || 12345
-                            })
-                        });
-                        const data = await res.json();
-                        const count = Math.max(1, data.onlineCount || 1);
-                        const menuEl = document.getElementById('online-count-menu');
-                        const matchEl = document.getElementById('online-count-match');
-                        if (menuEl) menuEl.innerText = count;
-                        if (matchEl) matchEl.innerText = count;
-
-                        if (isSearchingMatch && !matched && data.roomId && data.room) {
-                            matched = true;
-                            isSearchingMatch = false;
-                            activeRoomId = data.roomId;
-                            const isP1 = data.room.p1.id === myClientId;
-                            const rivalObj = isP1 ? data.room.p2 : data.room.p1;
-                            rival.name = rivalObj.name;
-                            rival.emoji = "🧑‍🚀";
-                            joinPvPRoom(data.room.seed);
-                        }
-                    } catch (e) {}
-                }, 1500);
-            }
+            const menuEl = document.getElementById('online-count-menu');
+            if (menuEl) menuEl.innerText = "متصل";
         }
 
         function startTripMode() {
@@ -529,19 +502,85 @@
             initGameSession(lvl, Math.floor(Math.random() * 99999));
         }
 
-        function startOnlineSearch() {
+        async function startOnlineSearch() {
             openScreen('matchmaking-screen');
             matched = false;
             isSearchingMatch = true;
             activeRoomId = null;
-            window.currentMatchSeed = Math.floor(Math.random() * 99999);
             initGlobalOnlinePresence();
-            document.getElementById('match-status').innerText = "متصل بالسيرفر ✅ في انتظار خصم حقيقي...";
+            document.getElementById('match-status').innerText = "جاري البحث عن غرفة أو إنشاء تحدٍ...";
+
+            try {
+                const { data: waitingRooms, error: fetchErr } = await sb
+                    .from('rooms')
+                    .select('*')
+                    .eq('status', 'waiting')
+                    .neq('p1_id', myClientId)
+                    .order('id', { ascending: false })
+                    .limit(1);
+
+                if (fetchErr) throw fetchErr;
+
+                if (waitingRooms && waitingRooms.length > 0) {
+                    const room = waitingRooms[0];
+                    amIPlayer1 = false;
+                    activeRoomId = room.id;
+                    rival.name = room.p1_name || "الخصم";
+
+                    const { error: updateErr } = await sb.from('rooms').update({
+                        p2_id: myClientId,
+                        p2_name: userData.username,
+                        status: 'playing'
+                    }).eq('id', activeRoomId);
+
+                    if (updateErr) throw updateErr;
+
+                    matched = true;
+                    isSearchingMatch = false;
+                    joinPvPRoom(room.seed);
+                } else {
+                    amIPlayer1 = true;
+                    const newSeed = Math.floor(Math.random() * 99999);
+                    const { data: created, error: insertErr } = await sb.from('rooms').insert([{
+                        p1_id: myClientId,
+                        p1_name: userData.username,
+                        seed: newSeed,
+                        status: 'waiting'
+                    }]).select().single();
+
+                    if (insertErr) throw insertErr;
+
+                    if (created) {
+                        activeRoomId = created.id;
+                        document.getElementById('match-status').innerText = "تم إنشاء الغرفة ✅ في انتظار دخول صديقك...";
+                        
+                        clearInterval(searchLoop);
+                        searchLoop = setInterval(async () => {
+                            if (!isSearchingMatch || matched) { clearInterval(searchLoop); return; }
+                            const { data: checkRoom } = await sb.from('rooms').select('*').eq('id', activeRoomId).single();
+                            if (checkRoom && checkRoom.status === 'playing' && checkRoom.p2_id) {
+                                clearInterval(searchLoop);
+                                matched = true;
+                                isSearchingMatch = false;
+                                rival.name = checkRoom.p2_name || "الخصم";
+                                joinPvPRoom(checkRoom.seed);
+                            }
+                        }, 1200);
+                    }
+                }
+            } catch (err) {
+                console.error(err);
+                document.getElementById('match-status').innerText = "خطأ في الاتصال بـ Supabase ❌ تأكد من الإنترنت";
+            }
         }
 
-        function cancelMatchmaking() {
+        async function cancelMatchmaking() {
             isSearchingMatch = false;
             matched = false;
+            clearInterval(searchLoop);
+            if (activeRoomId && amIPlayer1) {
+                await sb.from('rooms').delete().eq('id', activeRoomId);
+            }
             openScreen('menu-screen');
         }
 
@@ -549,31 +588,33 @@
             gameMode = 'pvp';
             let pvpLvl = Math.min(9, Math.floor(userData.tripLevel / 2));
             initGameSession(pvpLvl, seed);
+
+            clearInterval(pvpSyncLoop);
+            pvpSyncLoop = setInterval(syncPvPState, 500);
         }
 
         async function syncPvPState() {
-            if (gameMode !== 'pvp' || !activeRoomId) return;
+            if (gameMode !== 'pvp' || !activeRoomId || isPaused) return;
             try {
-                const res = await fetch(WORKER_API, {
-                    method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({
-                        action: "sync",
-                        roomId: activeRoomId,
-                        id: myClientId,
-                        x: player.x,
-                        y: player.y,
-                        gems: gemsCollected,
-                        frozen: rival.frozenUntil
-                    })
-                });
-                const data = await res.json();
-                if (data.rival) {
-                    rival.x = data.rival.x;
-                    rival.y = data.rival.y;
-                    rival.gems = data.rival.gems;
+                const updatePayload = amIPlayer1
+                    ? { p1_x: player.x, p1_y: player.y, p1_gems: gemsCollected, p2_frozen: rival.frozenUntil }
+                    : { p2_x: player.x, p2_y: player.y, p2_gems: gemsCollected, p1_frozen: rival.frozenUntil };
+
+                const { data: room } = await sb
+                    .from('rooms')
+                    .update(updatePayload)
+                    .eq('id', activeRoomId)
+                    .select()
+                    .single();
+
+                if (room) {
+                    rival.x = amIPlayer1 ? room.p2_x : room.p1_x;
+                    rival.y = amIPlayer1 ? room.p2_y : room.p1_y;
+                    rival.gems = amIPlayer1 ? room.p2_gems : room.p1_gems;
+                    const myFrozen = amIPlayer1 ? room.p1_frozen : room.p2_frozen;
+
                     document.getElementById('hud-rival-gems').innerText = rival.gems;
-                    if (data.rival.frozen > playerFrozenUntil) playerFrozenUntil = data.rival.frozen;
+                    if (myFrozen > playerFrozenUntil) playerFrozenUntil = myFrozen;
                 }
             } catch (e) {}
         }
@@ -1064,6 +1105,7 @@
             if (!isPaused) renderLoopId = requestAnimationFrame(renderLoop);
         }
         // ================= [ الجزء 15 من 16 ] =================
+                // ================= [ الجزء 15 من 16 ] =================
         function drawFixedMinimap() {
             const mw = 150, mh = 110, mx = 14, my = canvas.height - mh - 14;
             const cw = mw / MAP_COLS, ch = mh / MAP_ROWS;
@@ -1103,8 +1145,10 @@
         function clearIntervals() {
             clearInterval(physicsInterval); clearInterval(enemyInterval);
             clearInterval(timerInterval); clearInterval(waterInterval);
+            clearInterval(pvpSyncLoop); clearInterval(searchLoop);
             cancelAnimationFrame(renderLoopId);
         }
+
         // ================= [ الجزء 16 من 16 ] =================
         let isDragging = false, dragStartX = 0, dragStartY = 0;
         function handleDrag(cx, cy) {
