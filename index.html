@@ -562,18 +562,19 @@
                                 matched = true;
                                 isSearchingMatch = false;
                                 rival.name = checkRoom.p2_name || "الخصم";
-                                joinPvPRoom(checkRoom.seed);
+                                 joinPvPRoom(checkRoom.seed);
                             }
                         }, 1200);
                     }
                 }
-                                           } catch (err) {
+            } catch (err) {
                 console.error(err);
                 document.getElementById('match-status').innerText = "خطأ: " + (err.message || JSON.stringify(err));
             }
-        
+        }
 
         async function cancelMatchmaking() {
+
 
             isSearchingMatch = false;
             matched = false;
