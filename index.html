@@ -485,6 +485,14 @@
         let rival = { x: 1, y: 1, gems: 0, name: "الخصم", frozenUntil: 0, emoji: "🧑‍🚀" };
         let myClientId = null, isSearchingMatch = false, matched = false;
         let activeRoomId = null, searchLoop = null, pvpSyncLoop = null;
+        let myMapEdits = []; // سجل الحفر وتغيير الخريطة بتاعي
+        let appliedRivalEdits = 0; // عدد تعديلات الخصم اللي اتطبقت عندي
+
+        function recordMapEdit(r, c, val) {
+            if (gameMode === 'pvp') {
+                myMapEdits.push(`${r},${c},${val}`);
+            }
+        }
 
         function initGlobalOnlinePresence() {
             if (!myClientId) {
@@ -562,7 +570,7 @@
                                 matched = true;
                                 isSearchingMatch = false;
                                 rival.name = checkRoom.p2_name || "الخصم";
-                                 joinPvPRoom(checkRoom.seed);
+                                joinPvPRoom(checkRoom.seed);
                             }
                         }, 1200);
                     }
@@ -574,8 +582,6 @@
         }
 
         async function cancelMatchmaking() {
-
-
             isSearchingMatch = false;
             matched = false;
             clearInterval(searchLoop);
@@ -587,19 +593,35 @@
 
         function joinPvPRoom(seed) {
             gameMode = 'pvp';
-            let pvpLvl = Math.min(9, Math.floor(userData.tripLevel / 2));
-            initGameSession(pvpLvl, seed);
+            myMapEdits = [];
+            appliedRivalEdits = 0;
+            // توحيد مستوى الخريطة للاتنين (مستوى 3) عشان الصخور والماس يطلعوا في نفس المكان بالظبط
+            initGameSession(2, seed);
+
+            // ضبط مكان البداية لكل لاعب عند الطرفين
+            if (amIPlayer1) {
+                player = { x: 1, y: 1 };
+                rival.x = MAP_COLS - 2; rival.y = 1;
+            } else {
+                map[1][1] = 0;
+                player = { x: MAP_COLS - 2, y: 1 };
+                map[1][MAP_COLS - 2] = 5;
+                rival.x = 1; rival.y = 1;
+            }
+            updateCamera();
 
             clearInterval(pvpSyncLoop);
-            pvpSyncLoop = setInterval(syncPvPState, 500);
+            pvpSyncLoop = setInterval(syncPvPState, 250); // تسريع المزامنة لربع ثانية
         }
 
         async function syncPvPState() {
             if (gameMode !== 'pvp' || !activeRoomId || isPaused) return;
             try {
+                // ندمج سجل الحفر في حقل الاسم مؤقتاً أو نبعته في التحديث
+                const editsStr = myMapEdits.join('|');
                 const updatePayload = amIPlayer1
-                    ? { p1_x: player.x, p1_y: player.y, p1_gems: gemsCollected, p2_frozen: rival.frozenUntil }
-                    : { p2_x: player.x, p2_y: player.y, p2_gems: gemsCollected, p1_frozen: rival.frozenUntil };
+                    ? { p1_x: player.x, p1_y: player.y, p1_gems: gemsCollected, p2_frozen: rival.frozenUntil, p1_name: `${userData.username}#${editsStr}` }
+                    : { p2_x: player.x, p2_y: player.y, p2_gems: gemsCollected, p1_frozen: rival.frozenUntil, p2_name: `${userData.username}#${editsStr}` };
 
                 const { data: room } = await sb
                     .from('rooms')
@@ -618,12 +640,31 @@
                     rival.gems = (amIPlayer1 ? room.p2_gems : room.p1_gems) || 0;
                     const myFrozen = amIPlayer1 ? room.p1_frozen : room.p2_frozen;
 
+                    // قراءة سجل الحفر وتغيرات الخريطة من الخصم وتطبيقها عندي فوراً
+                    const rawRivalStr = (amIPlayer1 ? room.p2_name : room.p1_name) || "";
+                    if (rawRivalStr.includes('#')) {
+                        const rivalEditsPart = rawRivalStr.split('#')[1];
+                        if (rivalEditsPart) {
+                            const editsList = rivalEditsPart.split('|');
+                            for (let i = appliedRivalEdits; i < editsList.length; i++) {
+                                const [er, ec, evalNum] = editsList[i].split(',').map(Number);
+                                if (map[er] && map[er][ec] !== undefined && map[er][ec] !== 5) {
+                                    map[er][ec] = evalNum;
+                                    if (evalNum === 0) spawnParticles(ec, er, '#b45309', 4);
+                                }
+                            }
+                            appliedRivalEdits = editsList.length;
+                        }
+                    }
+
+                    // تفريغ مكان الخصم ومكانه السابق عشان الفيزياء تشتغل وتوقع الصخور
+                    if (map[rival.y] && map[rival.y][rival.x] !== 5 && map[rival.y][rival.x] !== 2) {
+                        map[rival.y][rival.x] = 0;
+                    }
+
                     document.getElementById('hud-rival-gems').innerText = rival.gems;
                     if (myFrozen > playerFrozenUntil) playerFrozenUntil = myFrozen;
 
-                    if (map[rival.y] && map[rival.y][rival.x] === 4) {
-                        map[rival.y][rival.x] = 0;
-                    }
                     if (rival.gems >= Math.ceil(totalGems / 2) || room.status === 'finished') {
                         finishPvPMatch();
                         return;
@@ -632,6 +673,7 @@
             } catch (e) {}
         }
 
+        
 
         // ================= [ الجزء 9 من 16 ] =================
         const canvas = document.getElementById('gameCanvas');
@@ -873,6 +915,8 @@
         // ================= [ الجزء 11 من 16 ] =================
         
                     // ================= [ الجزء 11 من 16 ] =================
+        
+                // ================= [ الجزء 11 من 16 ] =================
         let playerAnim = { dirX: 1, dirY: 0, walkStep: 0, digTimer: 0, digX: 0, digY: 0 };
 
         function updateCamera() {
@@ -945,6 +989,7 @@
             if (target === 3) {
                 if (dy === 0 && map[ny][nx + dx] === 0) {
                     map[ny][nx + dx] = 3;
+                    recordMapEdit(ny, nx + dx, 3);
                     playSound('dig');
                     screenShake = 4;
                     if (navigator.vibrate) navigator.vibrate(25);
@@ -971,6 +1016,7 @@
                 userData.gems++;
                 if (gemsCollected >= totalGems) exitOpen = true;
                 if (gameMode === 'pvp' && gemsCollected >= Math.ceil(totalGems / 2)) {
+                    recordMapEdit(ny, nx, 0);
                     finishPvPMatch();
                     return;
                 }
@@ -990,12 +1036,15 @@
             }
 
             map[player.y][player.x] = 0;
+            recordMapEdit(player.y, player.x, 0);
             player.x = nx; player.y = ny;
             map[player.y][player.x] = 5;
+            recordMapEdit(ny, nx, 0);
             updateCamera();
             updateHUD();
             syncPvPState();
         }
+
 
         // ================= [ الجزء 12 من 16 ] =================
     
