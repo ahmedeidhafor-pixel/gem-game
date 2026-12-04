@@ -567,11 +567,10 @@
                         }, 1200);
                     }
                 }
-            }             }             } catch (err) {
+                        } catch (err) {
                 console.error(err);
                 document.getElementById('match-status').innerText = "خطأ: " + (err.message || JSON.stringify(err));
             }
-        }
         
 
         async function cancelMatchmaking() {
