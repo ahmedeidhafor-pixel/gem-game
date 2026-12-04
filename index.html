@@ -1048,7 +1048,7 @@
 
         // ================= [ الجزء 12 من 16 ] =================
     
-                    // ================= [ الجزء 12 من 16 ] =================
+                   // ================= [ الجزء 12 من 16 ] =================
         function finishPvPMatch() {
             if (isPaused) return;
             isPaused = true;
@@ -1078,13 +1078,19 @@
                 for (let c = 1; c < MAP_COLS - 1; c++) {
                     if (map[r][c] === 3 || map[r][c] === 4) {
                         let item = map[r][c], below = map[r + 1][c], key = `${r},${c}`;
-                        if (below === 0) {
+                        let isRivalBelow = (gameMode === 'pvp' && rival.x === c && rival.y === r + 1);
+
+                        if (below === 0 && !isRivalBelow) {
                             map[r][c] = 0; map[r + 1][c] = item; nextFalling.add(`${r + 1},${c}`);
                         } else if (fallingObjects.has(key)) {
                             if (below === 5) {
                                 map[r][c] = 0;
                                 handlePlayerHit("سقطت عليك صخرة! 🪨", false);
                                 return;
+                            } else if (isRivalBelow) {
+                                map[r][c] = 0;
+                                spawnParticles(c, r + 1, '#fee440', 20);
+                                playSound('shield');
                             } else if (below === 7) {
                                 map[r][c] = 0; map[r + 1][c] = 4;
                                 enemies = enemies.filter(e => !(e.x === c && e.y === r + 1));
@@ -1124,6 +1130,8 @@
                 map[w.r][w.c] = 10;
             }
         }
+         // ================= [ الجزء 12 من 16 ] =================
+        
 
         // ================= [ الجزء 13 من 16 ] =================
            // ================= [ الجزء 13 من 16 ] =================
